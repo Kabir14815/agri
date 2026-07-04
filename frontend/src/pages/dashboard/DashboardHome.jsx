@@ -285,8 +285,12 @@ export default function DashboardHome() {
                   <strong>{formatInr(inv.monthly_gross, 0)}</strong>
                 </div>
                 <div className="mlm-payout-row tds">
-                  <span>TDS @ 2% of total investment</span>
+                  <span>TDS Deducted (2% of interest)</span>
                   <strong>− {formatInr(inv.monthly_tds, 0)}</strong>
+                </div>
+                <div className="mlm-payout-row tds" style={{ background: 'rgba(168,85,247,0.08)' }}>
+                  <span style={{ color: '#d8b4fe' }}>Service Charges (8% of interest)</span>
+                  <strong style={{ color: '#c084fc' }}>− {formatInr(inv.monthly_service_charge, 0)}</strong>
                 </div>
                 {penaltyTotal > 0 && (
                   <div className="mlm-payout-row penalty">

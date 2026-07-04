@@ -501,9 +501,10 @@ function ProfileModal({ user, onClose, onDelete, canDelete, onAmountSaved, onVie
                       <div style={{ fontSize: 10, color: '#4ade80', marginTop: 2 }}>10% p.m.</div>
                     </div>
                     <div style={{ background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 8, padding: '10px 12px', textAlign: 'center' }}>
-                      <div style={{ fontSize: 11, color: '#9a3412', marginBottom: 4, fontWeight: 600 }}>TDS DEDUCTED</div>
-                      <div style={{ fontSize: 16, fontWeight: 700, color: '#c2410c' }}>− {formatInr(inv.monthly_tds)}</div>
-                      <div style={{ fontSize: 10, color: '#fb923c', marginTop: 2 }}>2% TDS</div>
+                      <div style={{ fontSize: 11, color: '#9a3412', marginBottom: 4, fontWeight: 600 }}>TDS (2%)</div>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: '#c2410c' }}>− {formatInr(inv.monthly_tds)}</div>
+                      <div style={{ fontSize: 11, color: '#7c3aed', marginTop: 6, fontWeight: 600 }}>SERVICE (8%)</div>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: '#7c3aed' }}>− {formatInr(inv.monthly_service_charge)}</div>
                     </div>
                     <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '10px 12px', textAlign: 'center' }}>
                       <div style={{ fontSize: 11, color: '#1e40af', marginBottom: 4, fontWeight: 600 }}>NET PAYOUT</div>

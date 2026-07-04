@@ -1,4 +1,8 @@
-"""Daily rental income: 10% per month gross, 2% TDS on rental income.
+"""Daily rental income: 10% per month gross.
+Deductions on gross interest:
+  - TDS  : 2% of gross interest
+  - Service charge: 8% of gross interest
+  - Net  : gross − TDS − service charge  (= 90% of gross)
 
 Missing daily crop photo → that day's income is not credited (penalty tracked separately).
 """
@@ -9,6 +13,7 @@ from typing import Any, Callable, Dict, Optional
 
 MONTHLY_GROSS_RATE = 0.10
 TDS_ON_INTEREST_RATE = 0.02
+SERVICE_CHARGE_RATE = 0.08
 DAYS_PER_MONTH = 30
 MAX_CATCHUP_DAYS = 90
 INTEREST_CAP_MULTIPLIER = 10  # max lifetime net interest = 10× principal (e.g. ₹2.5L → ₹25L)
@@ -29,18 +34,22 @@ def interest_remaining_cap(stats: dict, principal: float) -> float:
 
 
 def _cap_daily_credit(
-    stats: dict, principal: float, gross: float, tds: float, net: float
-) -> tuple[float, float, float]:
-    """Scale a day's interest so lifetime net never exceeds 10× principal."""
+    stats: dict, principal: float, gross: float, tds: float, net: float,
+    service_charge: float = 0.0,
+) -> tuple[float, float, float, float]:
+    """Scale a day's income so lifetime net never exceeds 10× principal.
+    Returns (gross, tds, service_charge, net).
+    """
     remaining = interest_remaining_cap(stats, principal)
     if remaining <= 0 or net <= 0:
-        return 0.0, 0.0, 0.0
+        return 0.0, 0.0, 0.0, 0.0
     if net <= remaining:
-        return gross, tds, net
+        return gross, tds, service_charge, net
     ratio = remaining / net
     return (
         round(gross * ratio, 4),
         round(tds * ratio, 4),
+        round(service_charge * ratio, 4),
         round(remaining, 4),
     )
 
@@ -56,12 +65,12 @@ def investment_principal(stats: dict, user_amount: float = 0) -> float:
 
 def daily_interest_breakdown(principal: float) -> Dict[str, float]:
     if principal <= 0:
-        return {"gross": 0.0, "tds": 0.0, "net": 0.0}
+        return {"gross": 0.0, "tds": 0.0, "service_charge": 0.0, "net": 0.0}
     gross = round(principal * MONTHLY_GROSS_RATE / DAYS_PER_MONTH, 4)
-    # TDS is 2% of total investment principal, prorated daily
-    tds = round(principal * TDS_ON_INTEREST_RATE / DAYS_PER_MONTH, 4)
-    net = round(gross - tds, 4)
-    return {"gross": gross, "tds": tds, "net": net}
+    tds = round(gross * TDS_ON_INTEREST_RATE, 4)
+    service_charge = round(gross * SERVICE_CHARGE_RATE, 4)
+    net = round(gross - tds - service_charge, 4)
+    return {"gross": gross, "tds": tds, "service_charge": service_charge, "net": net}
 
 
 def _parse_date(value: Optional[str]) -> Optional[date]:
@@ -87,6 +96,7 @@ def initialize_accrual_fields(stats: dict, principal: float, on_date: Optional[d
     stats.setdefault("investment_interest_gross_total", 0.0)
     stats.setdefault("investment_interest_today", 0.0)
     stats.setdefault("investment_tds_today", 0.0)
+    stats.setdefault("investment_service_charge_today", 0.0)
     stats.setdefault("interest_penalty_total", 0.0)
     stats.setdefault("interest_penalty_today", 0.0)
     stats.setdefault("interest_missed_days_total", 0)
@@ -102,11 +112,13 @@ def _apply_today_display(
     daily = daily_interest_breakdown(principal)
     compliant = daily_log_checker is None or daily_log_checker(today)
     if compliant and interest_remaining_cap(stats, principal) > 0:
-        gross, tds, net = _cap_daily_credit(
-            stats, principal, daily["gross"], daily["tds"], daily["net"]
+        gross, tds, sc, net = _cap_daily_credit(
+            stats, principal, daily["gross"], daily["tds"], daily["net"],
+            daily["service_charge"],
         )
         stats["investment_interest_today"] = round(net, 2)
         stats["investment_tds_today"] = round(tds, 2)
+        stats["investment_service_charge_today"] = round(sc, 2)
         stats["interest_penalty_today"] = 0.0
     else:
         stats["investment_interest_today"] = 0.0
@@ -176,8 +188,9 @@ def accrue_through_today(
         compliant = daily_log_checker is None or daily_log_checker(accrual_date)
         if compliant:
             scratch = {**stats, "investment_interest_total": base_earned + total_net}
-            gross, tds, net = _cap_daily_credit(
-                scratch, principal, daily["gross"], daily["tds"], daily["net"]
+            gross, tds, sc, net = _cap_daily_credit(
+                scratch, principal, daily["gross"], daily["tds"], daily["net"],
+                daily["service_charge"],
             )
             if net <= 0:
                 cap_reached = True
@@ -253,9 +266,9 @@ def investment_summary(stats: dict, user_amount: float = 0) -> Dict[str, Any]:
     principal = investment_principal(stats, user_amount)
     daily = daily_interest_breakdown(principal)
     monthly_gross = round(principal * MONTHLY_GROSS_RATE, 2)
-    # TDS is 2% of total investment principal
-    monthly_tds = round(principal * TDS_ON_INTEREST_RATE, 2)
-    monthly_net = round(monthly_gross - monthly_tds, 2)
+    monthly_tds = round(monthly_gross * TDS_ON_INTEREST_RATE, 2)
+    monthly_service_charge = round(monthly_gross * SERVICE_CHARGE_RATE, 2)
+    monthly_net = round(monthly_gross - monthly_tds - monthly_service_charge, 2)
     cap = interest_earning_cap(principal)
     earned = interest_earned_so_far(stats)
     remaining = interest_remaining_cap(stats, principal)
@@ -263,20 +276,24 @@ def investment_summary(stats: dict, user_amount: float = 0) -> Dict[str, Any]:
         "principal": principal,
         "monthly_gross_rate_percent": round(MONTHLY_GROSS_RATE * 100, 2),
         "tds_on_interest_percent": round(TDS_ON_INTEREST_RATE * 100, 2),
+        "service_charge_percent": round(SERVICE_CHARGE_RATE * 100, 2),
         "interest_cap_net": cap,
         "interest_remaining_net": round(remaining, 2),
         "interest_cap_reached": remaining <= 0 and principal > 0,
         "interest_cap_multiplier": INTEREST_CAP_MULTIPLIER,
         "monthly_gross": monthly_gross,
         "monthly_tds": monthly_tds,
+        "monthly_service_charge": monthly_service_charge,
         "monthly_net": monthly_net,
         "daily_gross": daily["gross"],
         "daily_tds": daily["tds"],
+        "daily_service_charge": daily["service_charge"],
         "daily_net": daily["net"],
         "total_interest_net": earned,
         "total_tds": float(stats.get("investment_tds_total", 0) or 0),
         "interest_today_net": float(stats.get("investment_interest_today", 0) or 0),
         "tds_today": float(stats.get("investment_tds_today", 0) or 0),
+        "service_charge_today": float(stats.get("investment_service_charge_today", 0) or 0),
         "penalty_total": float(stats.get("interest_penalty_total", 0) or 0),
         "penalty_today": float(stats.get("interest_penalty_today", 0) or 0),
         "missed_days_total": int(stats.get("interest_missed_days_total", 0) or 0),
