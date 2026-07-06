@@ -16,13 +16,6 @@ import { useLiveDashboard } from '../../hooks/useLiveDashboard.js'
 import { formatInr, formatInrPlain } from '../../utils/format.js'
 import { BRAND } from '../../constants/brand.js'
 
-function isMonthEndPayoutWindow() {
-  const now = new Date()
-  const day = now.getUTCDate()
-  const lastDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate()
-  return day >= lastDay - 2
-}
-
 function ProgressBar({ percent, color = '#22c55e' }) {
   return (
     <div className="mlm-progress">
@@ -277,8 +270,6 @@ export default function DashboardHome() {
           const projectedPayout = log.projected_monthly_payout ?? estimatedMonthly
           const missedDaysMonth = log.missed_days_this_month ?? 0
           const atRiskToday = log.penalty_at_risk_today ?? 0
-          const hasMissedPhotos = lostThisMonth > 0 || missedDaysMonth > 0
-          const showFinalPayout = isMonthEndPayoutWindow()
 
           return (
             <article className="mlm-card mlm-payout-summary">
@@ -292,48 +283,26 @@ export default function DashboardHome() {
                   <span>Gross Earning at Month-End</span>
                   <strong>{formatInr(inv.monthly_gross, 0)}</strong>
                 </div>
-                <div className="mlm-payout-row tds">
-                  <span>TDS Deducted (2% of interest)</span>
-                  <strong>− {formatInr(inv.monthly_tds, 0)}</strong>
-                </div>
-                <div className="mlm-payout-row service">
-                  <span>Service Charges (8% of interest)</span>
-                  <strong>− {formatInr(inv.monthly_service_charge, 0)}</strong>
-                </div>
                 <div className="mlm-payout-row potential">
-                  <span>Estimated Monthly Income (after TDS &amp; service charges)</span>
+                  <span>Estimated Monthly Income</span>
                   <strong>{formatInr(estimatedMonthly, 0)}</strong>
                 </div>
-                {showFinalPayout && (
-                  <div className="mlm-payout-row net">
-                    <span>Your payout this month</span>
-                    <strong>{formatInr(projectedPayout, 0)}</strong>
+                {lostThisMonth > 0 && (
+                  <div className="mlm-payout-row penalty">
+                    <span>
+                      Deducted — missed daily photos
+                      {missedDaysMonth > 0 && (
+                        <em> ({missedDaysMonth} day{missedDaysMonth > 1 ? 's' : ''})</em>
+                      )}
+                    </span>
+                    <strong>− {formatInr(lostThisMonth, 0)}</strong>
                   </div>
                 )}
+                <div className="mlm-payout-row net">
+                  <span>Net Payout</span>
+                  <strong>{formatInr(projectedPayout, 0)}</strong>
+                </div>
               </div>
-
-              {hasMissedPhotos && !showFinalPayout && (
-                <p className="mlm-payout-info">
-                  You should receive <strong>{formatInr(estimatedMonthly, 0)}</strong> after TDS and
-                  service charges. Since daily crop photos were not uploaded, your actual payout will
-                  be lower. Your final amount will be shown here at month-end during payout.
-                </p>
-              )}
-
-              {hasMissedPhotos && showFinalPayout && (
-                <p className="mlm-payout-info mlm-payout-info--warn">
-                  You were eligible for <strong>{formatInr(estimatedMonthly, 0)}</strong> after TDS
-                  and service charges, but <strong>{formatInr(lostThisMonth, 0)}</strong> was deducted
-                  because daily crop photos were not uploaded
-                  {missedDaysMonth > 0 && ` (${missedDaysMonth} day${missedDaysMonth > 1 ? 's' : ''})`}.
-                </p>
-              )}
-
-              {!hasMissedPhotos && showFinalPayout && (
-                <p className="mlm-payout-info">
-                  Month-end payout: you will receive <strong>{formatInr(projectedPayout, 0)}</strong>.
-                </p>
-              )}
 
               {atRiskToday > 0 && (
                 <p className="mlm-payout-alert">
