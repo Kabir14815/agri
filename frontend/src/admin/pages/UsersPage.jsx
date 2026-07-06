@@ -516,10 +516,10 @@ function ProfileModal({ user, onClose, onDelete, canDelete, onAmountSaved, onVie
                     <WalletRow label="Principal invested" value={inv.principal} />
                     <WalletRow label="Daily net credit" value={inv.daily_net} />
                     <WalletRow label="Estimated monthly income (full compliance)" value={dashData.daily_log?.estimated_monthly_income ?? inv.monthly_net} />
-                    {(dashData.daily_log?.lost_income_this_month ?? 0) > 0 && (
+                    {(dashData.daily_log?.photo_deduction ?? 0) > 0 && (
                       <WalletRow
-                        label={`Lost income this month (${dashData.daily_log?.missed_days_this_month ?? 0} missed day(s))`}
-                        value={dashData.daily_log.lost_income_this_month}
+                        label={`Photo deduction (${dashData.daily_log?.missed_days_total ?? 0} missed day(s))`}
+                        value={dashData.daily_log.photo_deduction}
                       />
                     )}
                     <WalletRow label="Projected month-end payout" value={dashData.daily_log?.projected_monthly_payout ?? inv.monthly_net} />

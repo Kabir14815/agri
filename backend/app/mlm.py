@@ -336,22 +336,25 @@ def build_dashboard_payload(
     month_penalties = (
         store._penalty_totals_for_month(user["id"], today_key) if store else {"penalty_total": 0.0, "missed_days": 0}
     )
+    lifetime_penalties = (
+        store._penalty_totals_from_db(user["id"]) if store else {"penalty_total": 0.0, "missed_days": 0}
+    )
     daily_net = float(inv.get("daily_net", 0) or 0)
     missed_days_month = int(month_penalties.get("missed_days", 0) or 0)
+    missed_days_total = int(
+        stats.get("interest_missed_days_total", 0) or lifetime_penalties.get("missed_days", 0) or 0
+    )
     today_at_risk = principal > 0 and not submitted_today
-    missed_days_projected = missed_days_month + (1 if today_at_risk else 0)
-    # Use current daily net × days so amounts always match the ₹750/day rate shown
+    missed_days_projected = missed_days_total + (1 if today_at_risk else 0)
     penalty_at_risk_today = round(daily_net, 2) if today_at_risk else 0.0
     penalty_today = penalty_at_risk_today
-    penalty_this_month = round(daily_net * missed_days_month, 2) if daily_net > 0 else float(
-        month_penalties.get("penalty_total", 0) or 0
-    )
-    lost_income_this_month = round(daily_net * missed_days_projected, 2) if daily_net > 0 else round(
-        float(month_penalties.get("penalty_total", 0) or 0) + penalty_at_risk_today, 2
-    )
+    # Actual recorded penalty amounts from DB (sum of each missed day's net at accrual time)
+    penalty_total = float(stats.get("interest_penalty_total", 0) or lifetime_penalties.get("penalty_total", 0) or 0)
+    penalty_this_month = float(month_penalties.get("penalty_total", 0) or 0)
+    photo_deduction = round(penalty_total + penalty_at_risk_today, 2)
     estimated_monthly_income = float(inv.get("monthly_net", 0) or 0)
     projected_monthly_payout = round(
-        max(0.0, estimated_monthly_income - lost_income_this_month), 2
+        max(0.0, estimated_monthly_income - photo_deduction), 2
     )
 
     return {
@@ -396,15 +399,15 @@ def build_dashboard_payload(
             "requires_photo": principal > 0,
             "submitted_today": submitted_today,
             "today": log_public(today_log, include_image=True) if today_log else None,
-            "penalty_total": float(stats.get("interest_penalty_total", 0) or 0),
+            "penalty_total": penalty_total,
             "penalty_today": penalty_today,
             "penalty_at_risk_today": penalty_at_risk_today,
             "penalty_this_month": penalty_this_month,
             "missed_days_this_month": missed_days_month,
             "missed_days_projected": missed_days_projected,
-            "missed_days_total": int(stats.get("interest_missed_days_total", 0) or 0),
+            "missed_days_total": missed_days_total,
             "estimated_monthly_income": estimated_monthly_income,
-            "lost_income_this_month": lost_income_this_month,
+            "photo_deduction": photo_deduction,
             "projected_monthly_payout": projected_monthly_payout,
             "recent_penalties": recent_penalties,
         },
