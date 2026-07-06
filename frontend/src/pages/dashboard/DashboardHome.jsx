@@ -16,6 +16,13 @@ import { useLiveDashboard } from '../../hooks/useLiveDashboard.js'
 import { formatInr, formatInrPlain } from '../../utils/format.js'
 import { BRAND } from '../../constants/brand.js'
 
+function isMonthEndPayoutWindow() {
+  const now = new Date()
+  const day = now.getUTCDate()
+  const lastDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate()
+  return day >= lastDay - 2
+}
+
 function ProgressBar({ percent, color = '#22c55e' }) {
   return (
     <div className="mlm-progress">
@@ -265,11 +272,13 @@ export default function DashboardHome() {
         {d.investment?.principal > 0 && (() => {
           const inv = d.investment
           const log = d.daily_log || {}
-          const penaltyTotal = log.penalty_total || 0
-          const penaltyToday = log.penalty_today || 0
-          const missedDays = log.missed_days_total || 0
-          // Actual net after penalty = monthly_net minus proportional penalty
-          const actualNet = Math.max(0, inv.monthly_net - penaltyTotal)
+          const estimatedMonthly = log.estimated_monthly_income ?? inv.monthly_net ?? 0
+          const lostThisMonth = log.lost_income_this_month ?? 0
+          const projectedPayout = log.projected_monthly_payout ?? estimatedMonthly
+          const missedDaysMonth = log.missed_days_this_month ?? 0
+          const atRiskToday = log.penalty_at_risk_today ?? 0
+          const hasMissedPhotos = lostThisMonth > 0 || missedDaysMonth > 0
+          const showFinalPayout = isMonthEndPayoutWindow()
 
           return (
             <article className="mlm-card mlm-payout-summary">
@@ -278,7 +287,6 @@ export default function DashboardHome() {
                 Projected full-month payout · ₹{(inv.principal / 100000).toFixed(1)}L package at 10% p.m.
               </p>
 
-              {/* Main earning rows */}
               <div className="mlm-payout-rows">
                 <div className="mlm-payout-row gross">
                   <span>Gross Earning at Month-End</span>
@@ -288,25 +296,50 @@ export default function DashboardHome() {
                   <span>TDS Deducted (2% of interest)</span>
                   <strong>− {formatInr(inv.monthly_tds, 0)}</strong>
                 </div>
-                <div className="mlm-payout-row tds" style={{ background: 'rgba(168,85,247,0.08)' }}>
-                  <span style={{ color: '#d8b4fe' }}>Service Charges (8% of interest)</span>
-                  <strong style={{ color: '#c084fc' }}>− {formatInr(inv.monthly_service_charge, 0)}</strong>
+                <div className="mlm-payout-row service">
+                  <span>Service Charges (8% of interest)</span>
+                  <strong>− {formatInr(inv.monthly_service_charge, 0)}</strong>
                 </div>
-                {penaltyTotal > 0 && (
-                  <div className="mlm-payout-row penalty">
-                    <span>
-                      Deducted — missed daily logs
-                      {missedDays > 0 && <em> ({missedDays} day{missedDays > 1 ? 's' : ''})</em>}
-                    </span>
-                    <strong>− {formatInr(penaltyTotal, 2)}</strong>
+                <div className="mlm-payout-row potential">
+                  <span>Estimated Monthly Income (after TDS &amp; service charges)</span>
+                  <strong>{formatInr(estimatedMonthly, 0)}</strong>
+                </div>
+                {showFinalPayout && (
+                  <div className="mlm-payout-row net">
+                    <span>Your payout this month</span>
+                    <strong>{formatInr(projectedPayout, 0)}</strong>
                   </div>
                 )}
-                <div className="mlm-payout-row net">
-                  <span>You will receive at Month-End</span>
-                  <strong>{formatInr(penaltyTotal > 0 ? actualNet : inv.monthly_net, 0)}</strong>
-                </div>
               </div>
 
+              {hasMissedPhotos && !showFinalPayout && (
+                <p className="mlm-payout-info">
+                  You should receive <strong>{formatInr(estimatedMonthly, 0)}</strong> after TDS and
+                  service charges. Since daily crop photos were not uploaded, your actual payout will
+                  be lower. Your final amount will be shown here at month-end during payout.
+                </p>
+              )}
+
+              {hasMissedPhotos && showFinalPayout && (
+                <p className="mlm-payout-info mlm-payout-info--warn">
+                  You were eligible for <strong>{formatInr(estimatedMonthly, 0)}</strong> after TDS
+                  and service charges, but <strong>{formatInr(lostThisMonth, 0)}</strong> was deducted
+                  because daily crop photos were not uploaded
+                  {missedDaysMonth > 0 && ` (${missedDaysMonth} day${missedDaysMonth > 1 ? 's' : ''})`}.
+                </p>
+              )}
+
+              {!hasMissedPhotos && showFinalPayout && (
+                <p className="mlm-payout-info">
+                  Month-end payout: you will receive <strong>{formatInr(projectedPayout, 0)}</strong>.
+                </p>
+              )}
+
+              {atRiskToday > 0 && (
+                <p className="mlm-payout-alert">
+                  Upload today&apos;s crop photo before midnight UTC to protect today&apos;s rental income.
+                </p>
+              )}
             </article>
           )
         })()}

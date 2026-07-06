@@ -332,6 +332,19 @@ def build_dashboard_payload(
     recent_penalties = (
         store.list_interest_penalties_for_user(user["id"], 14) if store else []
     )
+    inv = investment_summary(stats, float(user.get("amount", 0) or 0))
+    month_penalties = (
+        store._penalty_totals_for_month(user["id"], today_key) if store else {"penalty_total": 0.0, "missed_days": 0}
+    )
+    penalty_today = float(stats.get("interest_penalty_today", 0) or 0)
+    penalty_at_risk_today = 0.0 if submitted_today else penalty_today
+    lost_income_this_month = round(
+        float(month_penalties.get("penalty_total", 0) or 0) + penalty_at_risk_today, 2
+    )
+    estimated_monthly_income = float(inv.get("monthly_net", 0) or 0)
+    projected_monthly_payout = round(
+        max(0.0, estimated_monthly_income - lost_income_this_month), 2
+    )
 
     return {
         "id": user["id"],
@@ -369,15 +382,21 @@ def build_dashboard_payload(
         "direct_business": float(stats["direct_business"]),
         "direct_active_users": int(stats["direct_active_users"]),
         "ranks": ranks,
-        "investment": investment_summary(stats, float(user.get("amount", 0) or 0)),
+        "investment": inv,
         "daily_log": {
             "log_date": today_key,
             "requires_photo": principal > 0,
             "submitted_today": submitted_today,
             "today": log_public(today_log, include_image=True) if today_log else None,
             "penalty_total": float(stats.get("interest_penalty_total", 0) or 0),
-            "penalty_today": float(stats.get("interest_penalty_today", 0) or 0),
+            "penalty_today": penalty_today,
+            "penalty_at_risk_today": penalty_at_risk_today,
+            "penalty_this_month": float(month_penalties.get("penalty_total", 0) or 0),
+            "missed_days_this_month": int(month_penalties.get("missed_days", 0) or 0),
             "missed_days_total": int(stats.get("interest_missed_days_total", 0) or 0),
+            "estimated_monthly_income": estimated_monthly_income,
+            "lost_income_this_month": lost_income_this_month,
+            "projected_monthly_payout": projected_monthly_payout,
             "recent_penalties": recent_penalties,
         },
         "computed_at": computed_at,

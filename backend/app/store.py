@@ -478,6 +478,27 @@ class MongoStore:
         total = round(sum(float(r.get("net", 0) or 0) for r in rows), 2)
         return {"penalty_total": total, "missed_days": len(rows)}
 
+    def _penalty_totals_for_month(self, user_id: int, today: Optional[str] = None) -> dict:
+        from .farmer_logs import today_utc
+
+        today = today or today_utc()
+        month_start = f"{today[:7]}-01"
+        year, month = int(today[:4]), int(today[5:7])
+        if month == 12:
+            next_month = f"{year + 1}-01-01"
+        else:
+            next_month = f"{year}-{month + 1:02d}-01"
+        rows = list(
+            self.db.interest_penalties.find(
+                {
+                    "user_id": user_id,
+                    "log_date": {"$gte": month_start, "$lt": next_month},
+                }
+            )
+        )
+        total = round(sum(float(r.get("net", 0) or 0) for r in rows), 2)
+        return {"penalty_total": total, "missed_days": len(rows)}
+
     def _reset_daily_income_fields_if_new_day(self, stats: dict) -> dict:
         from .farmer_logs import today_utc
 
