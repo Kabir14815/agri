@@ -240,9 +240,9 @@ export default function DashboardHome() {
                 <strong>Daily crop photo required</strong>
                 <p>
                   Upload before midnight UTC or lose today&apos;s rental income (
-                  {formatInr(dailyLog.penalty_today || d.investment?.daily_net || 0, 2)}).
-                  {dailyLog.penalty_total > 0 &&
-                    ` Total lost so far: ${formatInr(dailyLog.penalty_total, 2)}.`}
+                  {formatInr(dailyLog.penalty_at_risk_today || d.investment?.daily_net || 0, 2)}).
+                  {dailyLog.lost_income_this_month > 0 &&
+                    ` Lost this month: ${formatInr(dailyLog.lost_income_this_month, 2)}.`}
                 </p>
                 <Link to="/dashboard/daily-log" className="mlm-alert-link">
                   Upload now →
@@ -268,7 +268,7 @@ export default function DashboardHome() {
           const estimatedMonthly = log.estimated_monthly_income ?? inv.monthly_net ?? 0
           const lostThisMonth = log.lost_income_this_month ?? 0
           const projectedPayout = log.projected_monthly_payout ?? estimatedMonthly
-          const missedDaysMonth = log.missed_days_this_month ?? 0
+          const missedDays = log.missed_days_projected ?? log.missed_days_this_month ?? 0
           const atRiskToday = log.penalty_at_risk_today ?? 0
 
           return (
@@ -291,8 +291,8 @@ export default function DashboardHome() {
                   <div className="mlm-payout-row penalty">
                     <span>
                       Deducted — missed daily photos
-                      {missedDaysMonth > 0 && (
-                        <em> ({missedDaysMonth} day{missedDaysMonth > 1 ? 's' : ''})</em>
+                      {missedDays > 0 && (
+                        <em> ({missedDays} day{missedDays > 1 ? 's' : ''} × {formatInr(inv.daily_net, 0)}/day)</em>
                       )}
                     </span>
                     <strong>− {formatInr(lostThisMonth, 0)}</strong>
