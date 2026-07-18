@@ -4,8 +4,10 @@ from __future__ import annotations
 ACCRUAL_DISPLAY_KEYS = (
     "interest_last_accrual_date",
     "interest_accrual_start",
+    "interest_activated_at",
     "investment_interest_today",
     "investment_tds_today",
+    "investment_service_charge_today",
     "interest_penalty_today",
     "investment_interest_gross_total",
     "investment_tds_total",

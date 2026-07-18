@@ -4,6 +4,11 @@ Deductions on gross interest:
   - Service charge: 8% of gross interest
   - Net  : gross − TDS − service charge  (= 90% of gross)
 
+Timing after package approval / activation:
+  - Daily income starts accruing 24 hours after approval.
+  - Credited / shown to the member only after that first earning day ends
+    (48 hours after approval in total).
+
 Missing daily crop photo → that day's income is not credited (penalty tracked separately).
 """
 from __future__ import annotations
@@ -17,6 +22,8 @@ SERVICE_CHARGE_RATE = 0.08
 DAYS_PER_MONTH = 30
 MAX_CATCHUP_DAYS = 90
 INTEREST_CAP_MULTIPLIER = 10  # max lifetime net interest = 10× principal (e.g. ₹2.5L → ₹25L)
+INTEREST_START_DELAY = timedelta(hours=24)
+INTEREST_DISPLAY_DELAY = timedelta(hours=48)
 
 
 def interest_earning_cap(principal: float) -> float:
@@ -82,15 +89,81 @@ def _parse_date(value: Optional[str]) -> Optional[date]:
         return None
 
 
-def initialize_accrual_fields(stats: dict, principal: float, on_date: Optional[date] = None) -> dict:
-    today = on_date or datetime.utcnow().date()
+def _parse_datetime(value: Optional[str]) -> Optional[datetime]:
+    if not value:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        if text.endswith("Z"):
+            text = text[:-1]
+        return datetime.fromisoformat(text)
+    except ValueError:
+        d = _parse_date(text)
+        if d:
+            return datetime.combine(d, datetime.min.time())
+        return None
+
+
+def interest_activated_at(stats: dict) -> Optional[datetime]:
+    """UTC datetime when package was first approved / interest clock started."""
+    activated = _parse_datetime(stats.get("interest_activated_at"))
+    if activated:
+        return activated
+    # Legacy rows only stored the approval calendar date.
+    start = _parse_date(stats.get("interest_accrual_start"))
+    if start:
+        return datetime.combine(start, datetime.min.time())
+    return None
+
+
+def first_earnable_date(stats: dict, activated: Optional[datetime] = None) -> Optional[date]:
+    """First calendar day that can earn rental income (24h after approval)."""
+    activated = activated or interest_activated_at(stats)
+    if not activated:
+        return _parse_date(stats.get("interest_accrual_start"))
+    return (activated + INTEREST_START_DELAY).date()
+
+
+def interest_display_unlocked(stats: dict, now: Optional[datetime] = None) -> bool:
+    """True once income may be credited and shown (48h after approval)."""
+    activated = interest_activated_at(stats)
+    if not activated:
+        return True
+    return (now or datetime.utcnow()) >= activated + INTEREST_DISPLAY_DELAY
+
+
+def _clear_today_display(stats: dict) -> dict:
+    stats["investment_interest_today"] = 0.0
+    stats["investment_tds_today"] = 0.0
+    stats["investment_service_charge_today"] = 0.0
+    stats["interest_penalty_today"] = 0.0
+    return stats
+
+
+def initialize_accrual_fields(
+    stats: dict,
+    principal: float,
+    on_date: Optional[date] = None,
+    activated_at: Optional[datetime] = None,
+) -> dict:
+    now = activated_at or datetime.utcnow()
+    today = on_date or now.date()
     stats = dict(stats)
     stats["investment_principal"] = float(principal)
     if principal > 0 and not stats.get("interest_accrual_start"):
-        stats["interest_accrual_start"] = today.isoformat()
-        # Interest starts the day AFTER admin approval — set last accrual to today
-        # so the first daily credit runs tomorrow onwards.
-        stats["interest_last_accrual_date"] = today.isoformat()
+        # Clock starts at approval; first earnable day begins 24h later.
+        stats["interest_activated_at"] = now.replace(microsecond=0).isoformat()
+        first_earn = (now + INTEREST_START_DELAY).date()
+        stats["interest_accrual_start"] = first_earn.isoformat()
+        # Last finalized day is the day before the first earnable day so the
+        # first credit can only happen after that day ends (~48h from approval).
+        stats["interest_last_accrual_date"] = (first_earn - timedelta(days=1)).isoformat()
+    elif principal > 0 and not stats.get("interest_activated_at"):
+        # Backfill activation timestamp for older activated accounts.
+        start = _parse_date(stats.get("interest_accrual_start")) or today
+        stats["interest_activated_at"] = datetime.combine(start, datetime.min.time()).isoformat()
     stats.setdefault("investment_interest_total", 0.0)
     stats.setdefault("investment_tds_total", 0.0)
     stats.setdefault("investment_interest_gross_total", 0.0)
@@ -108,7 +181,16 @@ def _apply_today_display(
     principal: float,
     today: date,
     daily_log_checker: Optional[Callable[[date], bool]],
+    now: Optional[datetime] = None,
 ) -> dict:
+    if not interest_display_unlocked(stats, now):
+        return _clear_today_display(stats)
+
+    # Do not project "today" income before the first earnable calendar day.
+    first_earn = first_earnable_date(stats)
+    if first_earn and today < first_earn:
+        return _clear_today_display(stats)
+
     daily = daily_interest_breakdown(principal)
     compliant = daily_log_checker is None or daily_log_checker(today)
     if compliant and interest_remaining_cap(stats, principal) > 0:
@@ -123,6 +205,7 @@ def _apply_today_display(
     else:
         stats["investment_interest_today"] = 0.0
         stats["investment_tds_today"] = 0.0
+        stats["investment_service_charge_today"] = 0.0
         stats["interest_penalty_today"] = (
             round(daily["net"], 2) if not compliant else 0.0
         )
@@ -134,39 +217,57 @@ def accrue_through_today(
     user_amount: float = 0,
     today: Optional[date] = None,
     daily_log_checker: Optional[Callable[[date], bool]] = None,
+    now: Optional[datetime] = None,
 ) -> tuple[dict, Optional[Dict[str, Any]]]:
     """
     Accrue missing daily interest up to today (UTC).
-    Each day requires a daily crop photo or that day's net interest is penalized (not credited).
+
+    Income starts 24h after approval. Wallet credit and UI display unlock only
+    after 48h (once the first earning day has ended). Each day still requires a
+    daily crop photo or that day's net interest is penalized (not credited).
+
     Returns (updated_stats, accrual_summary or None if nothing accrued).
     """
-    today = today or datetime.utcnow().date()
+    now = now or datetime.utcnow()
+    today = today or now.date()
     principal = investment_principal(stats, user_amount)
     stats = initialize_accrual_fields(stats, principal, today)
 
     if principal <= 0:
-        stats["interest_penalty_today"] = 0.0
-        return stats, None
+        return _clear_today_display(stats), None
 
+    # Until 48h after approval: no credits and no "today" income shown.
+    if not interest_display_unlocked(stats, now):
+        return _clear_today_display(stats), None
+
+    first_earn = first_earnable_date(stats) or today
     last = _parse_date(stats.get("interest_last_accrual_date"))
     if last is None:
-        start = _parse_date(stats.get("interest_accrual_start")) or today
-        last = start - timedelta(days=1)
+        last = first_earn - timedelta(days=1)
+        stats["interest_last_accrual_date"] = last.isoformat()
+
+    # Never finalize a day before the first earnable day.
+    if last < first_earn - timedelta(days=1):
+        last = first_earn - timedelta(days=1)
         stats["interest_last_accrual_date"] = last.isoformat()
 
     if last >= today:
-        stats = _apply_today_display(stats, principal, today, daily_log_checker)
+        stats = _apply_today_display(stats, principal, today, daily_log_checker, now)
         return stats, None
 
     # Finalize through yesterday only — members have all of today to upload a photo.
     accrual_end = today - timedelta(days=1)
+    if accrual_end < first_earn:
+        stats = _apply_today_display(stats, principal, today, daily_log_checker, now)
+        return stats, None
+
     if last >= accrual_end:
-        stats = _apply_today_display(stats, principal, today, daily_log_checker)
+        stats = _apply_today_display(stats, principal, today, daily_log_checker, now)
         return stats, None
 
     days = min((accrual_end - last).days, MAX_CATCHUP_DAYS)
     if days <= 0:
-        stats = _apply_today_display(stats, principal, today, daily_log_checker)
+        stats = _apply_today_display(stats, principal, today, daily_log_checker, now)
         return stats, None
 
     daily = daily_interest_breakdown(principal)
@@ -185,6 +286,8 @@ def accrue_through_today(
         if cap_reached:
             break
         accrual_date = last + timedelta(days=offset)
+        if accrual_date < first_earn:
+            continue
         compliant = daily_log_checker is None or daily_log_checker(accrual_date)
         if compliant:
             scratch = {**stats, "investment_interest_total": base_earned + total_net}
@@ -238,7 +341,10 @@ def accrue_through_today(
         stats.get("interest_missed_days_total", 0) or 0
     ) + missed_days
 
-    stats = _apply_today_display(stats, principal, today, daily_log_checker)
+    stats = _apply_today_display(stats, principal, today, daily_log_checker, now)
+
+    if total_net <= 0 and missed_days <= 0:
+        return stats, None
 
     income_wallet = float(stats.get("income_wallet", 0) or 0)
     stats["income_wallet"] = round(income_wallet + total_net, 2)
@@ -272,6 +378,12 @@ def investment_summary(stats: dict, user_amount: float = 0) -> Dict[str, Any]:
     cap = interest_earning_cap(principal)
     earned = interest_earned_so_far(stats)
     remaining = interest_remaining_cap(stats, principal)
+    activated = interest_activated_at(stats)
+    first_earn = first_earnable_date(stats, activated)
+    display_unlocked = interest_display_unlocked(stats)
+    display_unlock_at = (
+        (activated + INTEREST_DISPLAY_DELAY).isoformat() if activated else None
+    )
     return {
         "principal": principal,
         "monthly_gross_rate_percent": round(MONTHLY_GROSS_RATE * 100, 2),
@@ -298,4 +410,10 @@ def investment_summary(stats: dict, user_amount: float = 0) -> Dict[str, Any]:
         "penalty_today": float(stats.get("interest_penalty_today", 0) or 0),
         "missed_days_total": int(stats.get("interest_missed_days_total", 0) or 0),
         "last_accrual_date": stats.get("interest_last_accrual_date"),
+        "interest_activated_at": activated.isoformat() if activated else None,
+        "first_earnable_date": first_earn.isoformat() if first_earn else None,
+        "interest_display_unlocked": display_unlocked,
+        "interest_display_unlock_at": display_unlock_at,
+        "interest_start_delay_hours": int(INTEREST_START_DELAY.total_seconds() // 3600),
+        "interest_display_delay_hours": int(INTEREST_DISPLAY_DELAY.total_seconds() // 3600),
     }

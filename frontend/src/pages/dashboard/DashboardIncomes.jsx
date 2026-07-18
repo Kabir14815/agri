@@ -92,12 +92,22 @@ export default function DashboardIncomes() {
               <h2>{data.investment.missed_days_total || 0}</h2>
             </article>
           </div>
+          {data.investment.interest_display_unlocked === false && (
+            <p className="form-message" style={{ marginBottom: 16 }}>
+              Rental income starts 24 hours after approval and will appear here after{' '}
+              {data.investment.interest_display_unlock_at
+                ? new Date(data.investment.interest_display_unlock_at).toLocaleString()
+                : '48 hours'}
+              .
+            </p>
+          )}
           <p className="mlm-hint">
             Rental income is calculated daily (10% ÷ 30 days per month), up to 10× your invested
-            amount. 2% TDS is deducted from each day&apos;s gross rental income before crediting your
-            income wallet. Upload a daily crop
-            photo on <Link to="/dashboard/daily-log">Daily Crop Log</Link> — missing a day cuts
-            that day&apos;s rental income only.
+            amount. It starts 24 hours after package approval and is shown / credited only after
+            48 hours (once the first earning day ends). 2% TDS is deducted from each day&apos;s
+            gross rental income before crediting your income wallet. Upload a daily crop photo on{' '}
+            <Link to="/dashboard/daily-log">Daily Crop Log</Link> — missing a day cuts that
+            day&apos;s rental income only.
           </p>
         </>
       )}

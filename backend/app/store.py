@@ -1023,7 +1023,8 @@ class MongoStore:
             "deposit_approved",
             "Account activated!",
             f"Your account has been activated with an investment of ₹{float(amount):,.0f}. "
-            "Daily interest will now accrue to your income wallet.",
+            "Daily rental income starts 24 hours after approval and appears in your "
+            "income wallet after 48 hours (once the first earning day ends).",
             {"deposit_id": dep_id, "amount": float(amount), "source": "admin_manual"},
         )
         return self.deposit_public(record)
@@ -1140,7 +1141,8 @@ class MongoStore:
             "deposit_approved",
             "Deposit approved!",
             f"Great news! Your deposit of ₹{dep_amount:,.0f} has been approved. "
-            "The amount has been credited to your Topup wallet and your package is updated.",
+            "The amount has been credited to your Topup wallet and your package is updated. "
+            "Daily rental income starts 24 hours after approval and appears after 48 hours.",
             {"deposit_id": deposit_id, "amount": dep_amount},
         )
         return approved

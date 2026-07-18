@@ -466,8 +466,8 @@ export default function DashboardHome() {
       {d.computed_at && (
         <p className="mlm-hint" style={{ marginTop: 24 }}>
           Data last computed: {new Date(d.computed_at).toLocaleTimeString()} — refreshes on each
-          page visit and every 5 minutes. Investment interest accrues daily when you open the
-          dashboard.
+          page visit and every 5 minutes. Rental income starts 24 hours after approval and appears
+          after 48 hours; it is credited when you open the dashboard.
         </p>
       )}
     </>
