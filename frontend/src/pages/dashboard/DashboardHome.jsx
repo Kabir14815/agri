@@ -182,6 +182,10 @@ export default function DashboardHome() {
           <span>{formatInrPlain(d.package_amount)}</span>
         </div>
         <div className="mlm-summary-pill">
+          <span className="pill-icon">₹</span>
+          <span>Lifetime — {formatInrPlain(d.total_earning)}</span>
+        </div>
+        <div className="mlm-summary-pill">
           <FiPhone />
           <span>Contact — {d.phone || '—'}</span>
         </div>
@@ -316,8 +320,8 @@ export default function DashboardHome() {
         <article className="mlm-card mlm-card-dark">
           <div className="mlm-card-head">
             <div>
-              <small>Total Earning</small>
-              <h2>{formatInr(d.total_earning, 3)}</h2>
+              <small>Lifetime Earnings</small>
+              <h2>{formatInr(d.total_earning, 2)}</h2>
             </div>
             <button
               type="button"
@@ -350,11 +354,13 @@ export default function DashboardHome() {
           <h2 className="mlm-big-num">{d.level_open}</h2>
           <p>
             of {d.referral_plan?.tree_levels || 24} max
-            {d.referral_plan?.next_unlock_amount
-              ? ` · next unlock at Rs ${(d.referral_plan.next_unlock_amount / 100000).toFixed(1)}L`
+            {d.referral_plan?.next_unlock_referrals
+              ? ` · next unlock at ${d.referral_plan.next_unlock_referrals} referral${d.referral_plan.next_unlock_referrals === 1 ? '' : 's'}`
               : d.level_open >= 24
                 ? ' · all levels unlocked'
-                : ''}
+                : d.subscribers_count > 0
+                  ? ''
+                  : ' · refer a member to unlock levels'}
           </p>
           <p>{d.subscribers_count} subscribers</p>
         </article>

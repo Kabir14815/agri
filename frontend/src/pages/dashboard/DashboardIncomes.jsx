@@ -28,7 +28,7 @@ export default function DashboardIncomes() {
     <>
       <h2 className="mlm-page-title">Incomes</h2>
       <div className="mlm-card mlm-card-today" style={{ marginBottom: 20 }}>
-        <small>Total earning</small>
+        <small>Lifetime earnings</small>
         <h2>{formatInr(data.total_earning, 2)}</h2>
       </div>
 

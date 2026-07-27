@@ -46,8 +46,8 @@ export default function ReferralTreeView({ tree, onView }) {
         <p className="mlm-tree-plan-hint">
           Your plan: <strong>{tree.levels_open}</strong> of {tree.tree_levels_max || 24} levels
           open
-          {tree.max_depth ? ` (showing ${tree.max_depth} deep)` : ''}. Unlock: Rs 2.5L→5 · Rs
-          5L→12 · Rs 7.5L→19 · Rs 10L→24. Bonus: {tree.bonus_rate_percent || 2}% for{' '}
+          {tree.max_depth ? ` (showing ${tree.max_depth} deep)` : ''}. Unlock by referrals: 1→5 ·
+          2→12 · 3→19 · 4→24. Bonus: {tree.bonus_rate_percent || 2}% for{' '}
           {tree.bonus_levels || 5} upline levels.
         </p>
       )}

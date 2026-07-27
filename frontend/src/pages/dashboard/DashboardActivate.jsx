@@ -25,8 +25,8 @@ export default function DashboardActivate() {
         <h3>{active ? 'Account Active' : 'Account Inactive'}</h3>
         <p>
           {active
-            ? `Your ${d.rank} membership is active with package Rs ${d.package_amount.toLocaleString('en-IN')}. ${d.level_open} referral levels open.`
-            : `Minimum investment Rs ${minL.toLocaleString('en-IN')} to activate and unlock 5 referral levels.`}
+            ? `Your ${d.rank} membership is active with package Rs ${d.package_amount.toLocaleString('en-IN')}. ${d.level_open} referral levels open — levels unlock when you refer members (1→5, 2→12, 3→19, 4→24).`
+            : `Minimum investment Rs ${minL.toLocaleString('en-IN')} to activate. Referral levels unlock when you refer members, not on joining.`}
         </p>
         <span className="mlm-rank-badge">{d.rank}</span>
       </div>

@@ -112,16 +112,37 @@ def main():
     child_dash = req("GET", "/user/dashboard", token=req(
         "POST", "/auth/login", {"member_id": child_mid, "password": PASSWORD}
     )["token"])
-    if child_dash.get("level_open") != 5:
-        fail(f"At Rs 2.5L expected 5 levels open, got {child_dash.get('level_open')}")
+    if child_dash.get("level_open") != 0:
+        fail(f"At Rs 2.5L with 0 referrals expected 0 levels open, got {child_dash.get('level_open')}")
 
     req("PATCH", f"/admin/users/{child_id}/mlm", {"amount": INVEST * 2}, token=admin_token)
     child_dash2 = req("GET", "/user/dashboard", token=req(
         "POST", "/auth/login", {"member_id": child_mid, "password": PASSWORD}
     )["token"])
-    if child_dash2.get("level_open") != 12:
-        fail(f"At Rs 5L expected 12 levels open, got {child_dash2.get('level_open')}")
-    print("OK  level unlock 5 -> 12 at Rs 2.5L + Rs 2.5L")
+    if child_dash2.get("level_open") != 0:
+        fail(f"Package alone must not unlock levels, got {child_dash2.get('level_open')}")
+    print("OK  package activation does not unlock levels without referrals")
+
+    # Child refers someone → child's levels should open (1 referral → 5 levels)
+    reg_gc = req(
+        "POST",
+        "/auth/register",
+        {
+            "full_name": "Grandchild User",
+            "email": f"gc_{suffix}@example.com",
+            "phone": "9876512302",
+            "password": PASSWORD,
+            "role": "customer",
+            "sponsor_member_id": child_mid,
+        },
+    )
+    print(f"OK  grandchild {reg_gc['user']['member_id']} under {child_mid}")
+    child_dash3 = req("GET", "/user/dashboard", token=req(
+        "POST", "/auth/login", {"member_id": child_mid, "password": PASSWORD}
+    )["token"])
+    if child_dash3.get("level_open") != 5:
+        fail(f"After 1 referral expected 5 levels open, got {child_dash3.get('level_open')}")
+    print("OK  level unlock 0 -> 5 after first referral given")
 
     after = direct_income(req("GET", "/user/dashboard", token=token_s))
     expected = round(INVEST * 0.02, 2)
@@ -139,6 +160,9 @@ def main():
             f"tree max_depth should match levels_open ({levels_open}), "
             f"got {tree.get('max_depth')}"
         )
+    if levels_open < 5:
+        fail(f"Sponsor with ≥1 referral expected ≥5 levels open, got {levels_open}")
+    print(f"OK  sponsor tree levels_open={levels_open}")
     print(f"OK  referral tree ({tree.get('max_depth')} levels open, 24 max)")
 
     print("\nAll referral bonus tests passed.\n")

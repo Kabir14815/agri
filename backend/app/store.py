@@ -563,7 +563,7 @@ class MongoStore:
         from .accrual_lock import accrual_snapshot
         from .mlm import default_mlm_stats
         from .referral import member_id_from_user
-        from .referral_config import level_open_for_package
+        from .referral_config import compute_level_open
 
         user = self.find_user_by_id(user_id)
         if not user:
@@ -590,7 +590,11 @@ class MongoStore:
         stats["member_id"] = member_id
         stats["package_amount"] = amount
         stats["investment_principal"] = amount
-        stats["level_open"] = level_open_for_package(amount)
+
+        # Count direct referrals first — levels open from referrals given, not package.
+        direct_refs = self.list_direct_referrals(member_id)
+        direct_count = len(direct_refs)
+        stats["level_open"] = compute_level_open(amount, direct_count)
 
         ledger = self._income_totals_from_ledger(user_id)
         stats["direct_income"] = ledger["direct_income"]
@@ -612,6 +616,8 @@ class MongoStore:
         stats["direct_active_users"] = team["direct_active_users"]
         stats["direct_business"] = team["direct_business"]
         stats["team_business"] = team["team_business"]
+        # Keep level_open aligned with live direct referral count from team metrics.
+        stats["level_open"] = compute_level_open(amount, team["subscribers_count"])
 
         stats.update(accrual_saved)
 
@@ -750,13 +756,25 @@ class MongoStore:
         return created
 
     def _increment_sponsor_stats(self, sponsor_member_id: str) -> None:
+        from .referral_config import compute_level_open
+
         sponsor = self.find_user_by_member_id(sponsor_member_id)
         if not sponsor:
             return
         mlm = dict(sponsor.get("mlm") or default_mlm_stats(sponsor["id"], sponsor.get("amount", 0)))
         mlm["subscribers_count"] = int(mlm.get("subscribers_count", 0) or 0) + 1
         mlm["direct_active_users"] = int(mlm.get("direct_active_users", 0) or 0) + 1
+        # Levels open when a referral is given — recompute from direct referral count.
+        mlm["level_open"] = compute_level_open(
+            float(sponsor.get("amount", 0) or 0),
+            mlm["subscribers_count"],
+        )
         self.db.users.update_one({"id": sponsor["id"]}, {"$set": {"mlm": mlm}})
+        # Refresh team metrics / wallets so dashboard reflects the new unlock immediately.
+        try:
+            self.sync_live_mlm_stats(sponsor["id"], force=True)
+        except Exception:
+            pass
 
     def update_user_mlm(
         self,
@@ -789,10 +807,12 @@ class MongoStore:
             mlm = dict(user.get("mlm") or default_mlm_stats(user_id, amt))
             mlm["package_amount"] = amt
             from .investment_interest import initialize_accrual_fields
-            from .referral_bonus import level_open_for_package
+            from .referral import member_id_from_user as mid_from
+            from .referral_config import compute_level_open
 
             mlm = initialize_accrual_fields(mlm, amt)
-            mlm["level_open"] = level_open_for_package(amt)
+            direct_count = len(self.list_direct_referrals(mid_from({**user, "mlm": mlm})))
+            mlm["level_open"] = compute_level_open(amt, direct_count)
             payload["mlm"] = mlm
         if not payload:
             raise ValueError("no_fields")
@@ -1111,10 +1131,12 @@ class MongoStore:
         mlm = dict(user.get("mlm") or default_mlm_stats(user["id"], new_amount))
         mlm["package_amount"] = new_amount
         from .investment_interest import initialize_accrual_fields
-        from .referral_bonus import level_open_for_package
+        from .referral import member_id_from_user
+        from .referral_config import compute_level_open
 
         mlm = initialize_accrual_fields(mlm, new_amount)
-        mlm["level_open"] = level_open_for_package(new_amount)
+        direct_count = len(self.list_direct_referrals(member_id_from_user({**user, "mlm": mlm})))
+        mlm["level_open"] = compute_level_open(new_amount, direct_count)
         self.db.users.update_one(
             {"id": user["id"]},
             {"$set": {"amount": new_amount, "mlm": mlm}},

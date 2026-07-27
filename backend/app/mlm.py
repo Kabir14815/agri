@@ -122,8 +122,6 @@ def member_id_for(user_id: int) -> str:
 
 
 def default_mlm_stats(user_id: int, package_amount: float = 0) -> Dict[str, Any]:
-    from .referral_config import level_open_for_package
-
     pkg = float(package_amount or 0)
     base = pkg * 0.6 if pkg else 0
     return {
@@ -137,8 +135,9 @@ def default_mlm_stats(user_id: int, package_amount: float = 0) -> Dict[str, Any]
         "reward_bonus": 0,
         "salary_bonus": 0,
         "total_earning": round(pkg * 0.25, 2) if pkg else 0,
-        "level_open": level_open_for_package(pkg),
-        "subscribers_count": 1 if pkg else 0,
+        # Levels open only after referrals are given — not on join/activation.
+        "level_open": 0,
+        "subscribers_count": 0,
         "income_wallet": 0.0,          # wallets start empty — ledger is source of truth
         "repurchase_wallet": 0.0,
         "topup_wallet": 0.0,
@@ -188,27 +187,27 @@ def resolve_mlm_stats(user: dict) -> Dict[str, Any]:
     from .referral_config import (
         DIRECT_BONUS_LEVELS,
         DIRECT_BONUS_RATE,
+        LEVEL_UNLOCK_BY_REFERRALS,
         MIN_INVESTMENT,
         REFERRAL_TREE_MAX_LEVELS,
-        level_open_for_package,
-        next_level_unlock_amount,
+        compute_level_open,
+        next_level_unlock_referrals,
     )
 
     pkg_amt = float(stats.get("package_amount", 0) or 0)
-    stats["level_open"] = level_open_for_package(pkg_amt)
+    direct_refs = int(stats.get("subscribers_count", 0) or 0)
+    stats["level_open"] = compute_level_open(pkg_amt, direct_refs)
+    next_refs = next_level_unlock_referrals(direct_refs)
     stats["referral_plan"] = {
         "tree_levels": REFERRAL_TREE_MAX_LEVELS,
         "bonus_levels": DIRECT_BONUS_LEVELS,
         "bonus_rate_percent": DIRECT_BONUS_RATE * 100,
         "min_investment": MIN_INVESTMENT,
-        "next_unlock_amount": next_level_unlock_amount(pkg_amt),
+        "next_unlock_referrals": next_refs,
+        "next_unlock_amount": None,
+        "direct_referrals": direct_refs,
         "level_tiers": [
-            {"amount": t[0], "levels_open": t[1]} for t in (
-                (250_000, 5),
-                (500_000, 12),
-                (750_000, 19),
-                (1_000_000, 24),
-            )
+            {"referrals": t[0], "levels_open": t[1]} for t in LEVEL_UNLOCK_BY_REFERRALS
         ],
     }
     return stats

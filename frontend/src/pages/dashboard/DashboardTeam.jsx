@@ -47,7 +47,7 @@ export default function DashboardTeam() {
           <small>Levels open (max 24)</small>
           <h2 className="mlm-big-num">{d.level_open || 0}</h2>
           <p>
-            ₹2.5L → 5 levels · +₹2.5L → 12 · +₹2.5L → 19 · +₹2.5L → 24
+            1 referral → 5 levels · 2 → 12 · 3 → 19 · 4 → 24
           </p>
           <p>{d.subscribers_count} total subscribers</p>
         </article>
