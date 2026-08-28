@@ -60,11 +60,28 @@ export default function DashboardIncomes() {
               <h2>{formatInr(data.investment.daily_net, 2)}</h2>
             </article>
             <article className="mlm-card">
-              <small>Monthly net (approx.)</small>
-              <h2>{formatInr(data.investment.monthly_net, 2)}</h2>
+              <small>After TDS (before crop penalty) / month</small>
+              <h2>
+                {formatInr(
+                  data.daily_log?.income_after_tds_before_penalty ?? data.investment.monthly_net,
+                  2,
+                )}
+              </h2>
             </article>
             <article className="mlm-card">
-              <small>Total rental income earned</small>
+              <small>Lifetime after TDS (before crop penalty)</small>
+              <h2>
+                {formatInr(
+                  data.investment.lifetime_after_tds_before_penalty ??
+                    data.daily_log?.lifetime_after_tds_before_penalty ??
+                    (Number(data.investment.total_interest_net || 0) +
+                      Number(data.investment.penalty_total || 0)),
+                  2,
+                )}
+              </h2>
+            </article>
+            <article className="mlm-card">
+              <small>Total rental income credited</small>
               <h2>{formatInr(data.investment.total_interest_net, 2)}</h2>
               {data.investment.interest_cap_net > 0 && (
                 <p className="mlm-hint" style={{ marginTop: 8, marginBottom: 0 }}>

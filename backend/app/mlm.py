@@ -352,6 +352,11 @@ def build_dashboard_payload(
     penalty_this_month = float(month_penalties.get("penalty_total", 0) or 0)
     photo_deduction = round(penalty_total + penalty_at_risk_today, 2)
     estimated_monthly_income = float(inv.get("monthly_net", 0) or 0)
+    # Income after TDS + service charge, before any crop-photo penalty.
+    income_after_tds_before_penalty = estimated_monthly_income
+    lifetime_after_tds_before_penalty = round(
+        float(inv.get("total_interest_net", 0) or 0) + penalty_total, 2
+    )
     projected_monthly_payout = round(
         max(0.0, estimated_monthly_income - photo_deduction), 2
     )
@@ -406,6 +411,8 @@ def build_dashboard_payload(
             "missed_days_projected": missed_days_projected,
             "missed_days_total": missed_days_total,
             "estimated_monthly_income": estimated_monthly_income,
+            "income_after_tds_before_penalty": income_after_tds_before_penalty,
+            "lifetime_after_tds_before_penalty": lifetime_after_tds_before_penalty,
             "photo_deduction": photo_deduction,
             "projected_monthly_payout": projected_monthly_payout,
             "recent_penalties": recent_penalties,

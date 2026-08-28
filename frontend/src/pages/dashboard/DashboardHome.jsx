@@ -269,11 +269,15 @@ export default function DashboardHome() {
         {d.investment?.principal > 0 && (() => {
           const inv = d.investment
           const log = d.daily_log || {}
-          const estimatedMonthly = log.estimated_monthly_income ?? inv.monthly_net ?? 0
+          const afterTds = log.income_after_tds_before_penalty ?? inv.monthly_net ?? 0
           const photoDeduction = log.photo_deduction ?? 0
-          const projectedPayout = log.projected_monthly_payout ?? estimatedMonthly
+          const projectedPayout = log.projected_monthly_payout ?? afterTds
           const missedDays = log.missed_days_projected ?? log.missed_days_total ?? 0
           const atRiskToday = log.penalty_at_risk_today ?? 0
+          const lifetimeAfterTds =
+            inv.lifetime_after_tds_before_penalty ??
+            log.lifetime_after_tds_before_penalty ??
+            (Number(inv.total_interest_net || 0) + Number(inv.penalty_total || 0))
 
           return (
             <article className="mlm-card mlm-payout-summary">
@@ -287,9 +291,19 @@ export default function DashboardHome() {
                   <span>Gross Earning at Month-End</span>
                   <strong>{formatInr(inv.monthly_gross, 0)}</strong>
                 </div>
+                <div className="mlm-payout-row tds">
+                  <span>TDS (2%)</span>
+                  <strong>− {formatInr(inv.monthly_tds, 0)}</strong>
+                </div>
+                {(inv.monthly_service_charge || 0) > 0 && (
+                  <div className="mlm-payout-row service">
+                    <span>Service charge (8%)</span>
+                    <strong>− {formatInr(inv.monthly_service_charge, 0)}</strong>
+                  </div>
+                )}
                 <div className="mlm-payout-row potential">
-                  <span>Estimated Monthly Income</span>
-                  <strong>{formatInr(estimatedMonthly, 0)}</strong>
+                  <span>After TDS (before crop penalty)</span>
+                  <strong>{formatInr(afterTds, 0)}</strong>
                 </div>
                 {photoDeduction > 0 && (
                   <div className="mlm-payout-row penalty">
@@ -305,6 +319,17 @@ export default function DashboardHome() {
                 <div className="mlm-payout-row net">
                   <span>Net Payout</span>
                   <strong>{formatInr(projectedPayout, 0)}</strong>
+                </div>
+              </div>
+
+              <div className="mlm-payout-rows" style={{ marginTop: 12 }}>
+                <div className="mlm-payout-row potential">
+                  <span>Lifetime after TDS (before crop penalty)</span>
+                  <strong>{formatInr(lifetimeAfterTds, 2)}</strong>
+                </div>
+                <div className="mlm-payout-row net">
+                  <span>Lifetime rental income credited</span>
+                  <strong>{formatInr(inv.total_interest_net, 2)}</strong>
                 </div>
               </div>
 
