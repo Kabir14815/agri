@@ -404,9 +404,6 @@ def investment_summary(stats: dict, user_amount: float = 0) -> Dict[str, Any]:
         "total_interest_net": earned,
         "total_tds": float(stats.get("investment_tds_total", 0) or 0),
         "total_service_charge": float(stats.get("investment_service_charge_total", 0) or 0),
-        "lifetime_after_tds_before_penalty": round(
-            earned + float(stats.get("interest_penalty_total", 0) or 0), 2
-        ),
         "interest_today_net": float(stats.get("investment_interest_today", 0) or 0),
         "tds_today": float(stats.get("investment_tds_today", 0) or 0),
         "service_charge_today": float(stats.get("investment_service_charge_today", 0) or 0),

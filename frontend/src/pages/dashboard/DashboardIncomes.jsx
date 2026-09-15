@@ -69,13 +69,12 @@ export default function DashboardIncomes() {
               </h2>
             </article>
             <article className="mlm-card">
-              <small>Lifetime after TDS (before crop penalty)</small>
+              <small>Lifetime after TDS</small>
               <h2>
                 {formatInr(
-                  data.investment.lifetime_after_tds_before_penalty ??
-                    data.daily_log?.lifetime_after_tds_before_penalty ??
-                    (Number(data.investment.total_interest_net || 0) +
-                      Number(data.investment.penalty_total || 0)),
+                  data.daily_log?.lifetime_after_tds_before_penalty ??
+                    data.daily_log?.projected_monthly_payout ??
+                    data.investment.monthly_net,
                   2,
                 )}
               </h2>

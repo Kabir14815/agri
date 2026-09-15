@@ -271,13 +271,11 @@ export default function DashboardHome() {
           const log = d.daily_log || {}
           const afterTds = log.income_after_tds_before_penalty ?? inv.monthly_net ?? 0
           const photoDeduction = log.photo_deduction ?? 0
-          const projectedPayout = log.projected_monthly_payout ?? afterTds
+          const projectedPayout = log.projected_monthly_payout ?? Math.max(0, afterTds - photoDeduction)
           const missedDays = log.missed_days_projected ?? log.missed_days_total ?? 0
           const atRiskToday = log.penalty_at_risk_today ?? 0
-          const lifetimeAfterTds =
-            inv.lifetime_after_tds_before_penalty ??
-            log.lifetime_after_tds_before_penalty ??
-            (Number(inv.total_interest_net || 0) + Number(inv.penalty_total || 0))
+          // Same value as Net Payout (after TDS and crop-photo deductions).
+          const lifetimeAfterTds = log.lifetime_after_tds_before_penalty ?? projectedPayout
 
           return (
             <article className="mlm-card mlm-payout-summary">
@@ -324,8 +322,8 @@ export default function DashboardHome() {
 
               <div className="mlm-payout-rows" style={{ marginTop: 12 }}>
                 <div className="mlm-payout-row potential">
-                  <span>Lifetime after TDS (before crop penalty)</span>
-                  <strong>{formatInr(lifetimeAfterTds, 2)}</strong>
+                  <span>Lifetime after TDS</span>
+                  <strong>{formatInr(lifetimeAfterTds, 0)}</strong>
                 </div>
                 <div className="mlm-payout-row net">
                   <span>Lifetime rental income credited</span>

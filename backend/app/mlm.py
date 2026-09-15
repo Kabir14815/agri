@@ -354,12 +354,11 @@ def build_dashboard_payload(
     estimated_monthly_income = float(inv.get("monthly_net", 0) or 0)
     # Income after TDS + service charge, before any crop-photo penalty.
     income_after_tds_before_penalty = estimated_monthly_income
-    lifetime_after_tds_before_penalty = round(
-        float(inv.get("total_interest_net", 0) or 0) + penalty_total, 2
-    )
     projected_monthly_payout = round(
         max(0.0, estimated_monthly_income - photo_deduction), 2
     )
+    # Must match Net Payout (after TDS and crop-photo deductions).
+    lifetime_after_tds_before_penalty = projected_monthly_payout
 
     return {
         "id": user["id"],

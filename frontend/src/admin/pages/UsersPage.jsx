@@ -529,11 +529,11 @@ function ProfileModal({ user, onClose, onDelete, canDelete, onAmountSaved, onVie
                     )}
                     <WalletRow label="Projected month-end payout (after crop penalty)" value={dashData.daily_log?.projected_monthly_payout ?? inv.monthly_net} />
                     <WalletRow
-                      label="Lifetime after TDS (before crop penalty)"
+                      label="Lifetime after TDS"
                       value={
-                        inv.lifetime_after_tds_before_penalty ??
                         dashData.daily_log?.lifetime_after_tds_before_penalty ??
-                        (Number(inv.total_interest_net || 0) + Number(inv.penalty_total || 0))
+                        dashData.daily_log?.projected_monthly_payout ??
+                        inv.monthly_net
                       }
                     />
                     <WalletRow label="Total rental income credited (after crop penalty)" value={inv.total_interest_net} />
