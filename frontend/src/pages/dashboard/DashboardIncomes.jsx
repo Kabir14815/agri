@@ -72,9 +72,21 @@ export default function DashboardIncomes() {
               <small>Lifetime after TDS</small>
               <h2>
                 {formatInr(
-                  data.daily_log?.lifetime_after_tds_before_penalty ??
-                    data.daily_log?.projected_monthly_payout ??
-                    data.investment.monthly_net,
+                  (() => {
+                    const afterTds = Number(
+                      data.daily_log?.income_after_tds_before_penalty ??
+                        data.investment.monthly_net ??
+                        0,
+                    )
+                    const dailyNet = Number(data.investment.daily_net || 0)
+                    const missedDays = Number(
+                      data.daily_log?.missed_days_projected ??
+                        data.daily_log?.missed_days_this_month ??
+                        0,
+                    )
+                    const deduction = Math.min(Math.max(0, missedDays) * dailyNet, afterTds)
+                    return Math.max(0, afterTds - deduction)
+                  })(),
                   2,
                 )}
               </h2>

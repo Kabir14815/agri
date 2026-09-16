@@ -269,13 +269,18 @@ export default function DashboardHome() {
         {d.investment?.principal > 0 && (() => {
           const inv = d.investment
           const log = d.daily_log || {}
-          const afterTds = log.income_after_tds_before_penalty ?? inv.monthly_net ?? 0
-          const photoDeduction = log.photo_deduction ?? 0
-          const projectedPayout = log.projected_monthly_payout ?? Math.max(0, afterTds - photoDeduction)
-          const missedDays = log.missed_days_projected ?? log.missed_days_total ?? 0
+          const afterTds = Number(log.income_after_tds_before_penalty ?? inv.monthly_net ?? 0)
+          const dailyNet = Number(inv.daily_net || 0)
+          const missedDays = Number(log.missed_days_projected ?? log.missed_days_this_month ?? 0)
+          // Keep deduction / net / lifetime after TDS in lockstep:
+          // deduction = days × daily net, net = after TDS − deduction
+          const photoDeduction = Math.min(
+            Math.max(0, missedDays) * dailyNet,
+            afterTds,
+          )
+          const projectedPayout = Math.max(0, afterTds - photoDeduction)
+          const lifetimeAfterTds = projectedPayout
           const atRiskToday = log.penalty_at_risk_today ?? 0
-          // Same value as Net Payout (after TDS and crop-photo deductions).
-          const lifetimeAfterTds = log.lifetime_after_tds_before_penalty ?? projectedPayout
 
           return (
             <article className="mlm-card mlm-payout-summary">

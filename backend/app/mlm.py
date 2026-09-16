@@ -344,20 +344,27 @@ def build_dashboard_payload(
         stats.get("interest_missed_days_total", 0) or lifetime_penalties.get("missed_days", 0) or 0
     )
     today_at_risk = principal > 0 and not submitted_today
-    missed_days_projected = missed_days_total + (1 if today_at_risk else 0)
+    # Month-end projection uses this month's missed days (+ today if still at risk).
+    missed_days_projected = missed_days_month + (1 if today_at_risk else 0)
     penalty_at_risk_today = round(daily_net, 2) if today_at_risk else 0.0
     penalty_today = penalty_at_risk_today
     # Actual recorded penalty amounts from DB (sum of each missed day's net at accrual time)
     penalty_total = float(stats.get("interest_penalty_total", 0) or lifetime_penalties.get("penalty_total", 0) or 0)
     penalty_this_month = float(month_penalties.get("penalty_total", 0) or 0)
-    photo_deduction = round(penalty_total + penalty_at_risk_today, 2)
+
     estimated_monthly_income = float(inv.get("monthly_net", 0) or 0)
     # Income after TDS + service charge, before any crop-photo penalty.
     income_after_tds_before_penalty = estimated_monthly_income
-    projected_monthly_payout = round(
-        max(0.0, estimated_monthly_income - photo_deduction), 2
+
+    # Deduction must equal missed_days × daily_net so:
+    # After TDS − Deduction = Net Payout = Lifetime after TDS
+    photo_deduction = round(
+        min(max(0, missed_days_projected) * daily_net, income_after_tds_before_penalty),
+        2,
     )
-    # Must match Net Payout (after TDS and crop-photo deductions).
+    projected_monthly_payout = round(
+        max(0.0, income_after_tds_before_penalty - photo_deduction), 2
+    )
     lifetime_after_tds_before_penalty = projected_monthly_payout
 
     return {

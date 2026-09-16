@@ -515,31 +515,41 @@ function ProfileModal({ user, onClose, onDelete, canDelete, onAmountSaved, onVie
                     </div>
                   </div>
                   <div style={{ display: 'grid', gap: 4 }}>
-                    <WalletRow label="Principal invested" value={inv.principal} />
-                    <WalletRow label="Daily net credit" value={inv.daily_net} />
-                    <WalletRow
-                      label="Income after TDS (before crop penalty)"
-                      value={dashData.daily_log?.income_after_tds_before_penalty ?? inv.monthly_net}
-                    />
-                    {(dashData.daily_log?.photo_deduction ?? 0) > 0 && (
-                      <WalletRow
-                        label={`Crop photo deduction (${dashData.daily_log?.missed_days_total ?? 0} missed day(s))`}
-                        value={dashData.daily_log.photo_deduction}
-                      />
-                    )}
-                    <WalletRow label="Projected month-end payout (after crop penalty)" value={dashData.daily_log?.projected_monthly_payout ?? inv.monthly_net} />
-                    <WalletRow
-                      label="Lifetime after TDS"
-                      value={
-                        dashData.daily_log?.lifetime_after_tds_before_penalty ??
-                        dashData.daily_log?.projected_monthly_payout ??
-                        inv.monthly_net
-                      }
-                    />
-                    <WalletRow label="Total rental income credited (after crop penalty)" value={inv.total_interest_net} />
-                    <WalletRow label="Total TDS deducted (lifetime)" value={inv.total_tds} />
-                    <WalletRow label="Rental income lost (lifetime, missed photos)" value={inv.penalty_total} />
-                    <WalletRow label="Remaining earning cap" value={inv.interest_remaining_net} />
+                    {(() => {
+                      const afterTds = Number(
+                        dashData.daily_log?.income_after_tds_before_penalty ?? inv.monthly_net ?? 0,
+                      )
+                      const dailyNet = Number(inv.daily_net || 0)
+                      const missedDays = Number(
+                        dashData.daily_log?.missed_days_projected ??
+                          dashData.daily_log?.missed_days_this_month ??
+                          0,
+                      )
+                      const photoDeduction = Math.min(
+                        Math.max(0, missedDays) * dailyNet,
+                        afterTds,
+                      )
+                      const netPayout = Math.max(0, afterTds - photoDeduction)
+                      return (
+                        <>
+                          <WalletRow label="Principal invested" value={inv.principal} />
+                          <WalletRow label="Daily net credit" value={inv.daily_net} />
+                          <WalletRow label="Income after TDS (before crop penalty)" value={afterTds} />
+                          {photoDeduction > 0 && (
+                            <WalletRow
+                              label={`Crop photo deduction (${missedDays} missed day(s))`}
+                              value={photoDeduction}
+                            />
+                          )}
+                          <WalletRow label="Projected month-end payout / Net Payout" value={netPayout} />
+                          <WalletRow label="Lifetime after TDS" value={netPayout} />
+                          <WalletRow label="Total rental income credited (after crop penalty)" value={inv.total_interest_net} />
+                          <WalletRow label="Total TDS deducted (lifetime)" value={inv.total_tds} />
+                          <WalletRow label="Rental income lost (lifetime, missed photos)" value={inv.penalty_total} />
+                          <WalletRow label="Remaining earning cap" value={inv.interest_remaining_net} />
+                        </>
+                      )
+                    })()}
                   </div>
                   {(dashData.daily_log?.missed_days_total ?? 0) > 0 && (
                     <p style={{ marginTop: 8, fontSize: 12, color: '#b45309', display: 'flex', alignItems: 'center', gap: 4 }}>
