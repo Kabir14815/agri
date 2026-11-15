@@ -234,7 +234,9 @@ export default function DashboardHome() {
             <>
               <FiCamera />
               <span>
-                Today&apos;s crop photo submitted · rental income protected for {dailyLog.log_date}.
+                Today&apos;s crop photo submitted · today&apos;s rental income (
+                {formatInr(dailyLog.income_today_pending || d.investment?.daily_net || 0, 2)}) is
+                counted in income earned.
               </span>
             </>
           ) : (
@@ -243,10 +245,9 @@ export default function DashboardHome() {
               <div>
                 <strong>Daily crop photo required</strong>
                 <p>
-                  Upload before midnight UTC or lose today&apos;s rental income (
-                  {formatInr(dailyLog.penalty_at_risk_today || d.investment?.daily_net || 0, 2)}).
-                  {dailyLog.photo_deduction > 0 &&
-                    ` Total lost from missed photos: ${formatInr(dailyLog.photo_deduction, 2)}.`}
+                  Upload today&apos;s photo to earn today&apos;s rental income (
+                  {formatInr(d.investment?.daily_net || 0, 2)}). Estimated month-end payout stays
+                  visible either way.
                 </p>
                 <Link to="/dashboard/daily-log" className="mlm-alert-link">
                   Upload now →
@@ -269,24 +270,27 @@ export default function DashboardHome() {
         {d.investment?.principal > 0 && (() => {
           const inv = d.investment
           const log = d.daily_log || {}
-          const afterTds = Number(log.income_after_tds_before_penalty ?? inv.monthly_net ?? 0)
-          const dailyNet = Number(inv.daily_net || 0)
-          const missedDays = Number(log.missed_days_projected ?? log.missed_days_this_month ?? 0)
-          // Keep deduction / net / lifetime after TDS in lockstep:
-          // deduction = days × daily net, net = after TDS − deduction
-          const photoDeduction = Math.min(
-            Math.max(0, missedDays) * dailyNet,
-            afterTds,
+          // Estimated payout is always the full month amount after TDS (never reduced).
+          const estimatedPayout = Number(
+            log.projected_monthly_payout ??
+              log.estimated_monthly_income ??
+              log.income_after_tds_before_penalty ??
+              inv.monthly_net ??
+              0,
           )
-          const projectedPayout = Math.max(0, afterTds - photoDeduction)
-          const lifetimeAfterTds = projectedPayout
-          const atRiskToday = log.penalty_at_risk_today ?? 0
+          const earnedToDate = Number(
+            log.income_earned_to_date ??
+              (Number(inv.total_interest_net || 0) + Number(log.income_today_pending || 0)),
+          )
+          const todayPending = Number(log.income_today_pending || 0)
+          const missedDays = Number(log.missed_days_total ?? log.missed_days_this_month ?? 0)
 
           return (
             <article className="mlm-card mlm-payout-summary">
               <h3 className="mlm-payout-title">Month-End Payout Projection</h3>
               <p className="mlm-payout-note">
-                Projected full-month payout · ₹{(inv.principal / 100000).toFixed(1)}L package at 10% p.m.
+                Estimated full-month payout · ₹{(inv.principal / 100000).toFixed(1)}L package at 10% p.m.
+                · always shown
               </p>
 
               <div className="mlm-payout-rows">
@@ -304,41 +308,35 @@ export default function DashboardHome() {
                     <strong>− {formatInr(inv.monthly_service_charge, 0)}</strong>
                   </div>
                 )}
-                <div className="mlm-payout-row potential">
-                  <span>After TDS (before crop penalty)</span>
-                  <strong>{formatInr(afterTds, 0)}</strong>
-                </div>
-                {photoDeduction > 0 && (
-                  <div className="mlm-payout-row penalty">
-                    <span>
-                      Deducted — missed daily photos
-                      {missedDays > 0 && (
-                        <em> ({missedDays} day{missedDays > 1 ? 's' : ''})</em>
-                      )}
-                    </span>
-                    <strong>− {formatInr(photoDeduction, 0)}</strong>
-                  </div>
-                )}
                 <div className="mlm-payout-row net">
-                  <span>Net Payout</span>
-                  <strong>{formatInr(projectedPayout, 0)}</strong>
+                  <span>Estimated payout (after TDS)</span>
+                  <strong>{formatInr(estimatedPayout, 0)}</strong>
                 </div>
               </div>
 
               <div className="mlm-payout-rows" style={{ marginTop: 12 }}>
                 <div className="mlm-payout-row potential">
-                  <span>Lifetime after TDS</span>
-                  <strong>{formatInr(lifetimeAfterTds, 0)}</strong>
+                  <span>Income earned (updates when you upload)</span>
+                  <strong>{formatInr(earnedToDate, 2)}</strong>
                 </div>
+                {todayPending > 0 && (
+                  <div className="mlm-payout-row gross">
+                    <span>Today&apos;s income (photo uploaded)</span>
+                    <strong>{formatInr(todayPending, 2)}</strong>
+                  </div>
+                )}
                 <div className="mlm-payout-row net">
                   <span>Lifetime rental income credited</span>
                   <strong>{formatInr(inv.total_interest_net, 2)}</strong>
                 </div>
               </div>
 
-              {atRiskToday > 0 && (
+              {!log.submitted_today && (
                 <p className="mlm-payout-alert">
-                  Upload today&apos;s crop photo before midnight UTC to protect today&apos;s rental income.
+                  Upload today&apos;s crop photo to add today&apos;s rental income to income earned.
+                  {missedDays > 0
+                    ? ` ${missedDays} day(s) without a photo have not earned income.`
+                    : ''}
                 </p>
               )}
             </article>

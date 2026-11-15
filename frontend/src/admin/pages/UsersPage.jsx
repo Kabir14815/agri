@@ -507,45 +507,51 @@ function ProfileModal({ user, onClose, onDelete, canDelete, onAmountSaved, onVie
                       <div style={{ fontSize: 14, fontWeight: 700, color: '#7c3aed' }}>− {formatInr(inv.monthly_service_charge)}</div>
                     </div>
                     <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '10px 12px', textAlign: 'center' }}>
-                      <div style={{ fontSize: 11, color: '#1e40af', marginBottom: 4, fontWeight: 600 }}>AFTER TDS</div>
+                      <div style={{ fontSize: 11, color: '#1e40af', marginBottom: 4, fontWeight: 600 }}>EST. PAYOUT</div>
                       <div style={{ fontSize: 16, fontWeight: 700, color: '#1d4ed8' }}>
-                        {formatInr(dashData.daily_log?.income_after_tds_before_penalty ?? inv.monthly_net)}
+                        {formatInr(
+                          dashData.daily_log?.projected_monthly_payout ??
+                            dashData.daily_log?.income_after_tds_before_penalty ??
+                            inv.monthly_net,
+                        )}
                       </div>
-                      <div style={{ fontSize: 10, color: '#60a5fa', marginTop: 2 }}>before crop penalty</div>
+                      <div style={{ fontSize: 10, color: '#60a5fa', marginTop: 2 }}>always shown</div>
                     </div>
                   </div>
                   <div style={{ display: 'grid', gap: 4 }}>
                     {(() => {
-                      const afterTds = Number(
-                        dashData.daily_log?.income_after_tds_before_penalty ?? inv.monthly_net ?? 0,
-                      )
-                      const dailyNet = Number(inv.daily_net || 0)
-                      const missedDays = Number(
-                        dashData.daily_log?.missed_days_projected ??
-                          dashData.daily_log?.missed_days_this_month ??
+                      const estimated = Number(
+                        dashData.daily_log?.projected_monthly_payout ??
+                          dashData.daily_log?.income_after_tds_before_penalty ??
+                          inv.monthly_net ??
                           0,
                       )
-                      const photoDeduction = Math.min(
-                        Math.max(0, missedDays) * dailyNet,
-                        afterTds,
+                      const earned = Number(
+                        dashData.daily_log?.income_earned_to_date ??
+                          inv.total_interest_net ??
+                          0,
                       )
-                      const netPayout = Math.max(0, afterTds - photoDeduction)
+                      const todayPending = Number(dashData.daily_log?.income_today_pending || 0)
+                      const missedDays = Number(dashData.daily_log?.missed_days_total ?? 0)
                       return (
                         <>
                           <WalletRow label="Principal invested" value={inv.principal} />
-                          <WalletRow label="Daily net credit" value={inv.daily_net} />
-                          <WalletRow label="Income after TDS (before crop penalty)" value={afterTds} />
-                          {photoDeduction > 0 && (
-                            <WalletRow
-                              label={`Crop photo deduction (${missedDays} missed day(s))`}
-                              value={photoDeduction}
-                            />
+                          <WalletRow label="Daily net credit (on photo upload)" value={inv.daily_net} />
+                          <WalletRow label="Estimated monthly payout (after TDS)" value={estimated} />
+                          <WalletRow label="Income earned to date (updates on upload)" value={earned} />
+                          {todayPending > 0 && (
+                            <WalletRow label="Today's income (photo uploaded)" value={todayPending} />
                           )}
-                          <WalletRow label="Projected month-end payout / Net Payout" value={netPayout} />
-                          <WalletRow label="Lifetime after TDS" value={netPayout} />
-                          <WalletRow label="Total rental income credited (after crop penalty)" value={inv.total_interest_net} />
+                          <WalletRow label="Lifetime rental income credited" value={inv.total_interest_net} />
                           <WalletRow label="Total TDS deducted (lifetime)" value={inv.total_tds} />
-                          <WalletRow label="Rental income lost (lifetime, missed photos)" value={inv.penalty_total} />
+                          <WalletRow
+                            label={
+                              missedDays > 0
+                                ? `Income not earned (${missedDays} day(s) without photo)`
+                                : 'Income not earned (missed photos)'
+                            }
+                            value={inv.penalty_total}
+                          />
                           <WalletRow label="Remaining earning cap" value={inv.interest_remaining_net} />
                         </>
                       )
@@ -554,7 +560,7 @@ function ProfileModal({ user, onClose, onDelete, canDelete, onAmountSaved, onVie
                   {(dashData.daily_log?.missed_days_total ?? 0) > 0 && (
                     <p style={{ marginTop: 8, fontSize: 12, color: '#b45309', display: 'flex', alignItems: 'center', gap: 4 }}>
                       <FiAlertTriangle size={13} />
-                      {dashData.daily_log.missed_days_total} day(s) of photos missed — income cut applied
+                      {dashData.daily_log.missed_days_total} day(s) without photo — those days did not earn income (estimate unchanged)
                     </p>
                   )}
                   {inv.interest_cap_reached && (

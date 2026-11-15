@@ -353,18 +353,27 @@ def build_dashboard_payload(
     penalty_this_month = float(month_penalties.get("penalty_total", 0) or 0)
 
     estimated_monthly_income = float(inv.get("monthly_net", 0) or 0)
-    # Income after TDS + service charge, before any crop-photo penalty.
+    # Full month estimate after TDS + service — always shown, never reduced by missed photos.
     income_after_tds_before_penalty = estimated_monthly_income
+    projected_monthly_payout = estimated_monthly_income
 
-    # Deduction must equal missed_days × daily_net so:
-    # After TDS − Deduction = Net Payout = Lifetime after TDS
+    # Informational only (days without photo). Does NOT reduce estimated payout.
     photo_deduction = round(
         min(max(0, missed_days_projected) * daily_net, income_after_tds_before_penalty),
         2,
     )
-    projected_monthly_payout = round(
-        max(0.0, income_after_tds_before_penalty - photo_deduction), 2
-    )
+
+    # Income earned grows daily when the member uploads a crop photo.
+    # Wallet credit finalizes overnight; today's amount still shows once photo is uploaded.
+    credited_net = float(inv.get("total_interest_net", 0) or 0)
+    today_pending = 0.0
+    if submitted_today and principal > 0 and daily_net > 0:
+        today_pending = round(
+            float(stats.get("investment_interest_today", 0) or 0) or daily_net,
+            2,
+        )
+    income_earned_to_date = round(credited_net + today_pending, 2)
+    # Always-visible estimate (not reduced by missed photos).
     lifetime_after_tds_before_penalty = projected_monthly_payout
 
     return {
@@ -421,6 +430,9 @@ def build_dashboard_payload(
             "lifetime_after_tds_before_penalty": lifetime_after_tds_before_penalty,
             "photo_deduction": photo_deduction,
             "projected_monthly_payout": projected_monthly_payout,
+            "income_earned_to_date": income_earned_to_date,
+            "income_credited_net": credited_net,
+            "income_today_pending": today_pending,
             "recent_penalties": recent_penalties,
         },
         "computed_at": computed_at,

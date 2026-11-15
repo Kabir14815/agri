@@ -60,33 +60,23 @@ export default function DashboardIncomes() {
               <h2>{formatInr(data.investment.daily_net, 2)}</h2>
             </article>
             <article className="mlm-card">
-              <small>After TDS (before crop penalty) / month</small>
+              <small>Estimated monthly payout (always shown)</small>
               <h2>
                 {formatInr(
-                  data.daily_log?.income_after_tds_before_penalty ?? data.investment.monthly_net,
+                  data.daily_log?.projected_monthly_payout ??
+                    data.daily_log?.income_after_tds_before_penalty ??
+                    data.investment.monthly_net,
                   2,
                 )}
               </h2>
             </article>
             <article className="mlm-card">
-              <small>Lifetime after TDS</small>
+              <small>Income earned (updates on photo upload)</small>
               <h2>
                 {formatInr(
-                  (() => {
-                    const afterTds = Number(
-                      data.daily_log?.income_after_tds_before_penalty ??
-                        data.investment.monthly_net ??
-                        0,
-                    )
-                    const dailyNet = Number(data.investment.daily_net || 0)
-                    const missedDays = Number(
-                      data.daily_log?.missed_days_projected ??
-                        data.daily_log?.missed_days_this_month ??
-                        0,
-                    )
-                    const deduction = Math.min(Math.max(0, missedDays) * dailyNet, afterTds)
-                    return Math.max(0, afterTds - deduction)
-                  })(),
+                  data.daily_log?.income_earned_to_date ??
+                    (Number(data.investment.total_interest_net || 0) +
+                      Number(data.daily_log?.income_today_pending || 0)),
                   2,
                 )}
               </h2>

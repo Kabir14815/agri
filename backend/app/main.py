@@ -577,10 +577,11 @@ async def farmer_submit_daily_log(
         if str(exc) == "photo_required":
             raise HTTPException(status_code=400, detail="Photo is required") from exc
         raise HTTPException(status_code=500, detail="Unexpected error saving log") from exc
+    store.prepare_dashboard_user(farmer["id"])
     return {
         "success": True,
         "log": log_public(record, include_image=True),
-        "message": "Daily farm log saved.",
+        "message": "Daily farm log saved. Today's rental income will show on the dashboard.",
     }
 
 
@@ -636,10 +637,16 @@ async def _submit_daily_log_for_user(
         if str(exc) == "photo_required":
             raise HTTPException(status_code=400, detail="Photo is required") from exc
         raise HTTPException(status_code=500, detail="Unexpected error saving log") from exc
+    # Refresh accrual so today's income appears as soon as the photo is uploaded.
+    refreshed = store.prepare_dashboard_user(user["id"])
+    dash = build_dashboard_payload(refreshed, store=store)
     return {
         "success": True,
         "log": log_public(record, include_image=True),
-        "message": "Daily crop log saved.",
+        "message": "Daily crop log saved. Today's rental income will show on your dashboard.",
+        "daily_log": dash.get("daily_log"),
+        "investment": dash.get("investment"),
+        "income_earned_to_date": (dash.get("daily_log") or {}).get("income_earned_to_date"),
     }
 
 
