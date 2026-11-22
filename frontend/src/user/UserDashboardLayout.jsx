@@ -70,7 +70,6 @@ const NAV = [
     ],
   },
   { to: '/dashboard/activate', icon: FiPower, label: 'Activate Account', color: '#84cc16' },
-  { to: '/dashboard/daily-log', icon: FiCamera, label: 'Daily Crop Log', color: '#16a34a' },
 ]
 
 const EXTRA_NAV = [

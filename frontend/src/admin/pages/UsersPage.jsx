@@ -532,37 +532,22 @@ function ProfileModal({ user, onClose, onDelete, canDelete, onAmountSaved, onVie
                           0,
                       )
                       const todayPending = Number(dashData.daily_log?.income_today_pending || 0)
-                      const missedDays = Number(dashData.daily_log?.missed_days_total ?? 0)
                       return (
                         <>
                           <WalletRow label="Principal invested" value={inv.principal} />
-                          <WalletRow label="Daily net credit (on photo upload)" value={inv.daily_net} />
+                          <WalletRow label="Daily net credit" value={inv.daily_net} />
                           <WalletRow label="Estimated monthly payout (after TDS)" value={estimated} />
-                          <WalletRow label="Income earned to date (updates on upload)" value={earned} />
+                          <WalletRow label="Income earned to date" value={earned} />
                           {todayPending > 0 && (
-                            <WalletRow label="Today's income (photo uploaded)" value={todayPending} />
+                            <WalletRow label="Today's income" value={todayPending} />
                           )}
                           <WalletRow label="Lifetime rental income credited" value={inv.total_interest_net} />
                           <WalletRow label="Total TDS deducted (lifetime)" value={inv.total_tds} />
-                          <WalletRow
-                            label={
-                              missedDays > 0
-                                ? `Income not earned (${missedDays} day(s) without photo)`
-                                : 'Income not earned (missed photos)'
-                            }
-                            value={inv.penalty_total}
-                          />
                           <WalletRow label="Remaining earning cap" value={inv.interest_remaining_net} />
                         </>
                       )
                     })()}
                   </div>
-                  {(dashData.daily_log?.missed_days_total ?? 0) > 0 && (
-                    <p style={{ marginTop: 8, fontSize: 12, color: '#b45309', display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <FiAlertTriangle size={13} />
-                      {dashData.daily_log.missed_days_total} day(s) without photo — those days did not earn income (estimate unchanged)
-                    </p>
-                  )}
                   {inv.interest_cap_reached && (
                     <p style={{ marginTop: 8, fontSize: 12, color: '#dc2626', display: 'flex', alignItems: 'center', gap: 4 }}>
                       <FiAlertTriangle size={13} />

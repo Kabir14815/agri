@@ -7,8 +7,6 @@ import {
   FiBarChart2,
   FiPhone,
   FiMapPin,
-  FiCamera,
-  FiAlertTriangle,
   FiRefreshCw,
   FiCalendar,
 } from 'react-icons/fi'
@@ -152,7 +150,6 @@ export default function DashboardHome() {
   }
 
   const limit = d.earning_limits || {}
-  const dailyLog = d.daily_log || {}
 
   return (
     <>
@@ -225,39 +222,6 @@ export default function DashboardHome() {
         {copyMsg && <small className="mlm-copy-msg">{copyMsg}</small>}
       </div>
 
-      {dailyLog.requires_photo && (
-        <div
-          className={`mlm-alert ${dailyLog.submitted_today ? 'mlm-alert-ok' : 'mlm-alert-warn'}`}
-          style={{ marginBottom: 20 }}
-        >
-          {dailyLog.submitted_today ? (
-            <>
-              <FiCamera />
-              <span>
-                Today&apos;s crop photo submitted · today&apos;s rental income (
-                {formatInr(dailyLog.income_today_pending || d.investment?.daily_net || 0, 2)}) is
-                counted in income earned.
-              </span>
-            </>
-          ) : (
-            <>
-              <FiAlertTriangle />
-              <div>
-                <strong>Daily crop photo required</strong>
-                <p>
-                  Upload today&apos;s photo to earn today&apos;s rental income (
-                  {formatInr(d.investment?.daily_net || 0, 2)}). Estimated month-end payout stays
-                  visible either way.
-                </p>
-                <Link to="/dashboard/daily-log" className="mlm-alert-link">
-                  Upload now →
-                </Link>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
       <div className="mlm-grid">
         <article className="mlm-card mlm-card-green mlm-card-package">
           <div>
@@ -270,7 +234,6 @@ export default function DashboardHome() {
         {d.investment?.principal > 0 && (() => {
           const inv = d.investment
           const log = d.daily_log || {}
-          // Estimated payout is always the full month amount after TDS (never reduced).
           const estimatedPayout = Number(
             log.projected_monthly_payout ??
               log.estimated_monthly_income ??
@@ -283,14 +246,12 @@ export default function DashboardHome() {
               (Number(inv.total_interest_net || 0) + Number(log.income_today_pending || 0)),
           )
           const todayPending = Number(log.income_today_pending || 0)
-          const missedDays = Number(log.missed_days_total ?? log.missed_days_this_month ?? 0)
 
           return (
             <article className="mlm-card mlm-payout-summary">
               <h3 className="mlm-payout-title">Month-End Payout Projection</h3>
               <p className="mlm-payout-note">
                 Estimated full-month payout · ₹{(inv.principal / 100000).toFixed(1)}L package at 10% p.m.
-                · always shown
               </p>
 
               <div className="mlm-payout-rows">
@@ -316,29 +277,16 @@ export default function DashboardHome() {
 
               <div className="mlm-payout-rows" style={{ marginTop: 12 }}>
                 <div className="mlm-payout-row potential">
-                  <span>Income earned (updates when you upload)</span>
+                  <span>Income earned (updates daily)</span>
                   <strong>{formatInr(earnedToDate, 2)}</strong>
                 </div>
                 {todayPending > 0 && (
                   <div className="mlm-payout-row gross">
-                    <span>Today&apos;s income (photo uploaded)</span>
+                    <span>Today&apos;s income</span>
                     <strong>{formatInr(todayPending, 2)}</strong>
                   </div>
                 )}
-                <div className="mlm-payout-row net">
-                  <span>Lifetime rental income credited</span>
-                  <strong>{formatInr(inv.total_interest_net, 2)}</strong>
-                </div>
               </div>
-
-              {!log.submitted_today && (
-                <p className="mlm-payout-alert">
-                  Upload today&apos;s crop photo to add today&apos;s rental income to income earned.
-                  {missedDays > 0
-                    ? ` ${missedDays} day(s) without a photo have not earned income.`
-                    : ''}
-                </p>
-              )}
             </article>
           )
         })()}

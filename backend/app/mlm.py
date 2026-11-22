@@ -298,15 +298,6 @@ def build_dashboard_payload(
         {"label": "Salary Bonus Today", "value": stats["salary_bonus_today"]},
         {"label": "Repurchase Income Today", "value": stats["repurchase_income_today"]},
     ]
-    penalty_today = float(stats.get("interest_penalty_today", 0) or 0)
-    if penalty_today > 0:
-        today_incomes.insert(
-            0,
-            {
-                "label": "Rental income cut today (no photo)",
-                "value": penalty_today,
-            },
-        )
     max_today = max((t["value"] for t in today_incomes), default=1) or 1
     for item in today_incomes:
         item["percent"] = round((item["value"] / max_today) * 100, 1) if max_today else 0
@@ -339,42 +330,29 @@ def build_dashboard_payload(
         store._penalty_totals_from_db(user["id"]) if store else {"penalty_total": 0.0, "missed_days": 0}
     )
     daily_net = float(inv.get("daily_net", 0) or 0)
-    missed_days_month = int(month_penalties.get("missed_days", 0) or 0)
-    missed_days_total = int(
-        stats.get("interest_missed_days_total", 0) or lifetime_penalties.get("missed_days", 0) or 0
-    )
-    today_at_risk = principal > 0 and not submitted_today
-    # Month-end projection uses this month's missed days (+ today if still at risk).
-    missed_days_projected = missed_days_month + (1 if today_at_risk else 0)
-    penalty_at_risk_today = round(daily_net, 2) if today_at_risk else 0.0
-    penalty_today = penalty_at_risk_today
-    # Actual recorded penalty amounts from DB (sum of each missed day's net at accrual time)
-    penalty_total = float(stats.get("interest_penalty_total", 0) or lifetime_penalties.get("penalty_total", 0) or 0)
-    penalty_this_month = float(month_penalties.get("penalty_total", 0) or 0)
+    missed_days_month = 0
+    missed_days_total = 0
+    missed_days_projected = 0
+    penalty_at_risk_today = 0.0
+    penalty_today = 0.0
+    penalty_total = 0.0
+    penalty_this_month = 0.0
 
     estimated_monthly_income = float(inv.get("monthly_net", 0) or 0)
-    # Full month estimate after TDS + service — always shown, never reduced by missed photos.
     income_after_tds_before_penalty = estimated_monthly_income
     projected_monthly_payout = estimated_monthly_income
+    photo_deduction = 0.0
 
-    # Informational only (days without photo). Does NOT reduce estimated payout.
-    photo_deduction = round(
-        min(max(0, missed_days_projected) * daily_net, income_after_tds_before_penalty),
-        2,
-    )
-
-    # Income earned grows daily when the member uploads a crop photo.
-    # Wallet credit finalizes overnight; today's amount still shows once photo is uploaded.
+    # Daily rental income increases automatically every day (no photo upload required).
     credited_net = float(inv.get("total_interest_net", 0) or 0)
     today_pending = 0.0
-    if submitted_today and principal > 0 and daily_net > 0:
+    if principal > 0 and inv.get("interest_display_unlocked", True):
         today_pending = round(
-            float(stats.get("investment_interest_today", 0) or 0) or daily_net,
+            float(stats.get("investment_interest_today", 0) or 0),
             2,
         )
     income_earned_to_date = round(credited_net + today_pending, 2)
-    # Always-visible estimate (not reduced by missed photos).
-    lifetime_after_tds_before_penalty = projected_monthly_payout
+    lifetime_after_tds_before_penalty = credited_net
 
     return {
         "id": user["id"],
@@ -415,7 +393,7 @@ def build_dashboard_payload(
         "investment": inv,
         "daily_log": {
             "log_date": today_key,
-            "requires_photo": principal > 0,
+            "requires_photo": False,
             "submitted_today": submitted_today,
             "today": log_public(today_log, include_image=True) if today_log else None,
             "penalty_total": penalty_total,

@@ -71,7 +71,7 @@ export default function DashboardIncomes() {
               </h2>
             </article>
             <article className="mlm-card">
-              <small>Income earned (updates on photo upload)</small>
+              <small>Income earned (updates daily)</small>
               <h2>
                 {formatInr(
                   data.daily_log?.income_earned_to_date ??
@@ -97,18 +97,6 @@ export default function DashboardIncomes() {
               <small>Total TDS deducted (2%)</small>
               <h2>{formatInr(data.investment.total_tds, 2)}</h2>
             </article>
-            <article className="mlm-card mlm-card-warn">
-              <small>Rental income cut today (no photo)</small>
-              <h2>{formatInr(data.investment.penalty_today || 0, 2)}</h2>
-            </article>
-            <article className="mlm-card mlm-card-warn">
-              <small>Total rental income lost (missed photos)</small>
-              <h2>{formatInr(data.investment.penalty_total || 0, 2)}</h2>
-            </article>
-            <article className="mlm-card">
-              <small>Missed upload days</small>
-              <h2>{data.investment.missed_days_total || 0}</h2>
-            </article>
           </div>
           {data.investment.interest_display_unlocked === false && (
             <p className="form-message" style={{ marginBottom: 16 }}>
@@ -121,11 +109,9 @@ export default function DashboardIncomes() {
           )}
           <p className="mlm-hint">
             Rental income is calculated daily (10% ÷ 30 days per month), up to 10× your invested
-            amount. It starts 24 hours after package approval and is shown / credited only after
-            48 hours (once the first earning day ends). 2% TDS is deducted from each day&apos;s
-            gross rental income before crediting your income wallet. Upload a daily crop photo on{' '}
-            <Link to="/dashboard/daily-log">Daily Crop Log</Link> — missing a day cuts that
-            day&apos;s rental income only.
+            amount. It starts 24 hours after package approval and is shown / credited after 48
+            hours, increasing daily automatically. 2% TDS and 8% service charge are deducted from
+            each day&apos;s gross rental income before crediting your income wallet.
           </p>
         </>
       )}

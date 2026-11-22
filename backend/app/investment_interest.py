@@ -8,8 +8,7 @@ Timing after package approval / activation:
   - Daily income starts accruing 24 hours after approval.
   - Credited / shown to the member only after that first earning day ends
     (48 hours after approval in total).
-
-Missing daily crop photo → that day's income is not credited (penalty tracked separately).
+  - Increases daily automatically without any photo upload requirement.
 """
 from __future__ import annotations
 
@@ -223,8 +222,7 @@ def accrue_through_today(
     Accrue missing daily interest up to today (UTC).
 
     Income starts 24h after approval. Wallet credit and UI display unlock only
-    after 48h (once the first earning day has ended). Each day still requires a
-    daily crop photo or that day's net interest is penalized (not credited).
+    after 48h (once the first earning day has ended). Accrues daily automatically.
 
     Returns (updated_stats, accrual_summary or None if nothing accrued).
     """

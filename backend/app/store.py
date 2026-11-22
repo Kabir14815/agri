@@ -1305,11 +1305,9 @@ class MongoStore:
     def _run_interest_accrual(self, stats: dict, user: dict):
         from .investment_interest import accrue_through_today
 
-        def checker(d):
-            return self.has_compliant_daily_log(user["id"], d)
-
+        # Daily rental income accrues automatically every day (no photo upload requirement).
         return accrue_through_today(
-            stats, float(user.get("amount", 0) or 0), daily_log_checker=checker
+            stats, float(user.get("amount", 0) or 0), daily_log_checker=None
         )
 
     def has_compliant_daily_log(self, user_id: int, log_date) -> bool:
