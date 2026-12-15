@@ -5,7 +5,7 @@ const SLIDES = [
   {
     eyebrow: 'High Quality Vermicompost',
     title: 'Vermicompost — black gold for your plants',
-    text: "Nutrient-rich organic fertilizer and soil conditioner made from decomposed organic matter — powered by Kamauput Growth Farming.",
+    text: "Nutrient-rich organic fertilizer and soil conditioner made from decomposed organic matter — powered by KGFINDIA GROUP.",
     cta: 'Join Now',
     ctaTo: '/register',
     ctaIsAnchor: false,

@@ -15,7 +15,7 @@ export default function AboutSection() {
           <div>
             <span className="section-title-eyebrow">Introduction</span>
             <h2 className="section-title">
-              Kamauput Growth Farming Pvt Ltd.
+              KGFINDIA GROUP
             </h2>
             <p>
               We specialise in high-quality vermicompost, organic fertilizers and natural crop

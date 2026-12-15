@@ -4,7 +4,7 @@ import { BRAND } from '../constants/brand.js'
 const LEGALS = [
   {
     title: 'Company Registration',
-    detail: 'Kamauput Growth Farming Pvt. Ltd. is incorporated under the Companies Act, 2013.',
+    detail: 'KGFINDIA GROUP is incorporated under the Companies Act, 2013.',
   },
   {
     title: 'GST Registration',
