@@ -105,8 +105,12 @@ def _parse_datetime(value: Optional[str]) -> Optional[datetime]:
         return None
 
 
-def interest_activated_at(stats: dict) -> Optional[datetime]:
-    """UTC datetime when package was first approved / interest clock started."""
+def interest_activated_at(stats: dict, registered_at: Optional[str] = None) -> Optional[datetime]:
+    """UTC datetime when package was first approved / interest clock started.
+
+    Falls back to join (registered_at) so lifetime income can be shown from the
+    day the member joined with an active package.
+    """
     activated = _parse_datetime(stats.get("interest_activated_at"))
     if activated:
         return activated
@@ -114,23 +118,181 @@ def interest_activated_at(stats: dict) -> Optional[datetime]:
     start = _parse_date(stats.get("interest_accrual_start"))
     if start:
         return datetime.combine(start, datetime.min.time())
+    joined = _parse_datetime(registered_at)
+    if joined:
+        return joined
     return None
 
 
-def first_earnable_date(stats: dict, activated: Optional[datetime] = None) -> Optional[date]:
-    """First calendar day that can earn rental income (24h after approval)."""
-    activated = activated or interest_activated_at(stats)
+def first_earnable_date(
+    stats: dict,
+    activated: Optional[datetime] = None,
+    registered_at: Optional[str] = None,
+) -> Optional[date]:
+    """First calendar day that can earn rental income (24h after approval/join)."""
+    activated = activated or interest_activated_at(stats, registered_at)
     if not activated:
         return _parse_date(stats.get("interest_accrual_start"))
     return (activated + INTEREST_START_DELAY).date()
 
 
-def interest_display_unlocked(stats: dict, now: Optional[datetime] = None) -> bool:
-    """True once income may be credited and shown (48h after approval)."""
-    activated = interest_activated_at(stats)
+def interest_display_unlocked(
+    stats: dict,
+    now: Optional[datetime] = None,
+    registered_at: Optional[str] = None,
+) -> bool:
+    """True once income may be credited and shown (48h after approval/join)."""
+    activated = interest_activated_at(stats, registered_at)
     if not activated:
         return True
     return (now or datetime.utcnow()) >= activated + INTEREST_DISPLAY_DELAY
+
+
+def ensure_activation_from_join(
+    stats: dict,
+    principal: float,
+    registered_at: Optional[str] = None,
+) -> dict:
+    """Ensure accrual clock exists, preferring join date for legacy members."""
+    stats = dict(stats)
+    principal = float(principal or 0)
+    if principal <= 0:
+        return stats
+    if stats.get("interest_activated_at") and stats.get("interest_accrual_start"):
+        return stats
+    activated = interest_activated_at(stats, registered_at) or datetime.utcnow()
+    return initialize_accrual_fields(
+        stats, principal, on_date=activated.date(), activated_at=activated
+    )
+
+
+def expected_lifetime_net_from_join(
+    stats: dict,
+    user_amount: float = 0,
+    today: Optional[date] = None,
+    registered_at: Optional[str] = None,
+    now: Optional[datetime] = None,
+) -> float:
+    """Expected lifetime net rental income from first earnable day through yesterday."""
+    now = now or datetime.utcnow()
+    today = today or now.date()
+    principal = investment_principal(stats, user_amount)
+    if principal <= 0 or not interest_display_unlocked(stats, now, registered_at):
+        return 0.0
+    first_earn = first_earnable_date(stats, registered_at=registered_at)
+    if not first_earn:
+        return 0.0
+    accrual_end = today - timedelta(days=1)
+    if accrual_end < first_earn:
+        return 0.0
+    days = min((accrual_end - first_earn).days + 1, MAX_CATCHUP_DAYS)
+    if days <= 0:
+        return 0.0
+    daily = daily_interest_breakdown(principal)
+    total_net = 0.0
+    base = 0.0
+    for _ in range(days):
+        scratch = {**stats, "investment_interest_total": base}
+        _g, _t, _s, net = _cap_daily_credit(
+            scratch,
+            principal,
+            daily["gross"],
+            daily["tds"],
+            daily["net"],
+            daily["service_charge"],
+        )
+        if net <= 0:
+            break
+        total_net += net
+        base += net
+    return round(total_net, 2)
+
+
+def backfill_lifetime_from_join(
+    stats: dict,
+    user_amount: float = 0,
+    today: Optional[date] = None,
+    registered_at: Optional[str] = None,
+    now: Optional[datetime] = None,
+) -> tuple[dict, Optional[Dict[str, Any]]]:
+    """Credit any missing lifetime rental income owed since join/activation.
+
+    Used after photo-upload requirements were removed so members still see
+    previous days' income from the date they joined (as an active investor).
+    """
+    now = now or datetime.utcnow()
+    today = today or now.date()
+    principal = investment_principal(stats, user_amount)
+    stats = ensure_activation_from_join(stats, principal, registered_at)
+    if principal <= 0 or not interest_display_unlocked(stats, now, registered_at):
+        return stats, None
+
+    expected = expected_lifetime_net_from_join(
+        stats, user_amount, today=today, registered_at=registered_at, now=now
+    )
+    earned = interest_earned_so_far(stats)
+    shortfall = round(max(0.0, expected - earned), 2)
+    if shortfall <= 0:
+        # Still advance last accrual so normal daily catch-up stays aligned.
+        first_earn = first_earnable_date(stats, registered_at=registered_at)
+        accrual_end = today - timedelta(days=1)
+        if first_earn and accrual_end >= first_earn:
+            last = _parse_date(stats.get("interest_last_accrual_date"))
+            if last is None or last < accrual_end:
+                stats["interest_last_accrual_date"] = accrual_end.isoformat()
+        stats = _apply_today_display(stats, principal, today, None, now)
+        return stats, None
+
+    daily = daily_interest_breakdown(principal)
+    # Approximate TDS / gross from net ratio for the shortfall credit.
+    if daily["net"] > 0:
+        ratio = shortfall / daily["net"]
+        gross = round(daily["gross"] * ratio, 2)
+        tds = round(daily["tds"] * ratio, 2)
+    else:
+        gross = shortfall
+        tds = 0.0
+
+    first_earn = first_earnable_date(stats, registered_at=registered_at) or today
+    accrual_end = today - timedelta(days=1)
+    credited_days = max(1, min((accrual_end - first_earn).days + 1, MAX_CATCHUP_DAYS))
+
+    stats["interest_last_accrual_date"] = accrual_end.isoformat()
+    stats["investment_principal"] = principal
+    stats["investment_interest_gross_total"] = round(
+        float(stats.get("investment_interest_gross_total", 0) or 0) + gross, 2
+    )
+    stats["investment_tds_total"] = round(
+        float(stats.get("investment_tds_total", 0) or 0) + tds, 2
+    )
+    stats["investment_interest_total"] = round(earned + shortfall, 2)
+    stats["investment_return_income"] = stats["investment_interest_total"]
+    # Clear historical photo-penalty counters — income now accrues without photos.
+    stats["interest_penalty_total"] = 0.0
+    stats["interest_missed_days_total"] = 0
+    stats["interest_penalty_today"] = 0.0
+
+    stats = _apply_today_display(stats, principal, today, None, now)
+    stats["income_wallet"] = round(float(stats.get("income_wallet", 0) or 0) + shortfall, 2)
+    stats["total_earning"] = round(float(stats.get("total_earning", 0) or 0) + shortfall, 2)
+
+    return stats, {
+        "days": credited_days,
+        "credited_days": credited_days,
+        "missed_days": 0,
+        "principal": principal,
+        "gross": gross,
+        "tds": tds,
+        "net": shortfall,
+        "penalty_gross": 0.0,
+        "penalty_tds": 0.0,
+        "penalty_net": 0.0,
+        "penalty_days": [],
+        "daily_gross": daily["gross"],
+        "daily_tds": daily["tds"],
+        "daily_net": daily["net"],
+        "backfill_from_join": True,
+    }
 
 
 def _clear_today_display(stats: dict) -> dict:

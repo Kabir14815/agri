@@ -1303,12 +1303,38 @@ class MongoStore:
         return self.sync_live_mlm_stats(user_id, force=True)  # new credits posted — must sync
 
     def _run_interest_accrual(self, stats: dict, user: dict):
-        from .investment_interest import accrue_through_today
-
-        # Daily rental income accrues automatically every day (no photo upload requirement).
-        return accrue_through_today(
-            stats, float(user.get("amount", 0) or 0), daily_log_checker=None
+        from .investment_interest import (
+            accrue_through_today,
+            backfill_lifetime_from_join,
+            ensure_activation_from_join,
         )
+
+        amount = float(user.get("amount", 0) or 0)
+        registered_at = user.get("registered_at")
+        stats = ensure_activation_from_join(stats, amount, registered_at)
+        # Daily rental income accrues automatically every day (no photo upload).
+        stats, summary = accrue_through_today(
+            stats, amount, daily_log_checker=None
+        )
+        # Also credit any missing lifetime income owed since join/activation.
+        stats, backfill = backfill_lifetime_from_join(
+            stats, amount, registered_at=registered_at
+        )
+        if backfill and backfill.get("net", 0) > 0:
+            if summary and summary.get("net", 0) > 0:
+                summary = {
+                    **summary,
+                    "days": int(summary.get("days", 0) or 0) + int(backfill.get("days", 0) or 0),
+                    "credited_days": int(summary.get("credited_days", 0) or 0)
+                    + int(backfill.get("credited_days", 0) or 0),
+                    "gross": round(float(summary.get("gross", 0) or 0) + backfill["gross"], 2),
+                    "tds": round(float(summary.get("tds", 0) or 0) + backfill["tds"], 2),
+                    "net": round(float(summary.get("net", 0) or 0) + backfill["net"], 2),
+                    "backfill_from_join": True,
+                }
+            else:
+                summary = backfill
+        return stats, summary
 
     def has_compliant_daily_log(self, user_id: int, log_date) -> bool:
         """True when member uploaded a crop photo for this UTC date.

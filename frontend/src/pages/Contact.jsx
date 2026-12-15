@@ -59,7 +59,7 @@ export default function Contact() {
                   <span className="icon-circle"><FiPhone /></span>
                   <div>
                     <small>Phone</small>
-                    <a href="tel:+919355240503">+91 93552 40503</a>
+                    <a href="tel:+919355240503">+91 9355240503</a>
                   </div>
                 </li>
                 <li>

@@ -220,8 +220,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="KGF Farming API",
-    description="Backend API for the Kamauput Growth Farming Pvt Ltd. website clone.",
+    title="KGFINDIA GROUP API",
+    description="Backend API for KGFINDIA GROUP.",
     version="1.0.0",
     lifespan=lifespan,
 )
