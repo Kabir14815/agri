@@ -249,7 +249,7 @@ BLOG_POSTS = [
 COMPANY = {
     "name": "KGFINDIA GROUP",
     "full_name": "KGFINDIA GROUP",
-    "email": "info@kgffarming.com",
+    "email": "info@kgfindia.com",
     "phone": "+91 9355240503",
     "address": "1133/3, Sheetal Puri Colony, Apollo Road, Jind 126102 — Near Madhur Milan Hotel, Gali No. 03",
     "tagline": "KGF का साथ है तो बदलाव अपने आप है",

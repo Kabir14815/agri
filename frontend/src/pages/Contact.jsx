@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import PageBanner from '../components/PageBanner.jsx'
 import { api } from '../api.js'
+import { useCompany } from '../context/CompanyContext.jsx'
 import { FiMail, FiPhone, FiMapPin, FiClock } from 'react-icons/fi'
 
 export default function Contact() {
+  const { company } = useCompany()
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -52,7 +54,7 @@ export default function Contact() {
                   <span className="icon-circle"><FiMail /></span>
                   <div>
                     <small>Email</small>
-                    info@kgffarming.com
+                    {company.email || 'info@kgfindia.com'}
                   </div>
                 </li>
                 <li>

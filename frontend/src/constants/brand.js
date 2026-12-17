@@ -7,6 +7,6 @@ export const BRAND = {
   motto: 'जय जवान जय किसान',
   logo: '/brand/logo-sm.png',
   logoFull: '/brand/logo.png',
-  email: 'info@kgffarming.com',
+  email: 'info@kgfindia.com',
   phone: '+91 9355240503',
 }
